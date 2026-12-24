@@ -45,3 +45,14 @@ def test_node_22_y_auditoria_bloqueante():
     assert "pip-audit --no-deps --disable-pip -r requirements.lock" in ci
     assert "::warning::pip-audit" not in ci
     assert (RAIZ / ".github" / "dependabot.yml").exists()
+
+
+def test_acciones_fijadas_por_sha_y_publicacion_solo_desde_etiquetas():
+    """SUP-4."""
+    for p in (RAIZ / ".github" / "workflows").glob("*.yml"):
+        for uso in re.findall(r"uses: (\S+)", p.read_text(encoding="utf-8")):
+            assert uso.startswith("./") or re.search(r"@[0-9a-f]{40}$", uso), (p.name, uso)
+    pub = yaml.safe_load((RAIZ / ".github" / "workflows" / "publicar-imagenes.yml").read_text(encoding="utf-8"))
+    assert pub["jobs"]["publicar"]["if"] == "startsWith(github.ref, 'refs/tags/v')"
+    pasos = pub["jobs"]["construir"]["steps"]
+    assert any("trivy-action" in x.get("uses", "") and x["with"]["exit-code"] == "1" for x in pasos)
