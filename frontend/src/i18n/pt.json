@@ -1528,6 +1528,7 @@
   "Archivo principal": "Arquivo principal",
   "Archivos de usuarios": "Arquivos de usuários",
   "Backup creado ({tam})": "Backup criado ({tam})",
+  "Backup restaurado, pero no se pudo aplicar a Squid": "Backup restaurado, mas não foi possível aplicá-lo ao Squid",
   "Backup restaurado": "Backup restaurado",
   "Backup restaurado: {a} ACLs, {r} reglas, {u} usuarios": "Backup restaurado: {a} ACLs, {r} regras, {u} usuários",
   "Combinar: agregar y actualizar, sin eliminar nada": "Combinar: adicionar e atualizar, sem excluir nada",

@@ -428,6 +428,23 @@ def test_despues_de_restaurar_deja_aviso_y_no_aplica_si_no_se_pide(db, monkeypat
     assert "APPLY" in llamadas and salida2["aplicado"]["status"] == "ok"
 
 
+def test_despues_de_restaurar_si_falla_aplicar_no_es_un_exito(db, monkeypatch):
+    """Auditoria 2026-12-24, FUN-1."""
+    from app.i18n import traducir_dinamico
+    from app.services import squid_service as ss
+    monkeypatch.setattr(ss, "write_passwd_file", lambda d: None)
+    monkeypatch.setattr(ss, "write_digest_file", lambda d, realm: None)
+    monkeypatch.setattr(ss, "realm_actual", lambda d: "r")
+    monkeypatch.setattr(ss, "purge_credentials", lambda: None)
+    monkeypatch.setattr(ss, "apply_squid_config", lambda d: {"status": "error", "message": "squid -k parse fallo"})
+    salida = {"status": "ok"}
+    bk._despues_de_restaurar(db, ADMIN, True, salida)
+    assert salida["status"] == "parcial" and salida["aplicado"]["status"] == "error"
+    [aviso] = salida["avisos"]
+    assert "falló: squid -k parse fallo" in aviso and "ya se aplicó" not in aviso
+    assert traducir_dinamico(aviso, "en").startswith("The data was restored, but applying it to Squid failed: squid -k parse fallo")
+
+
 def test_despues_de_restaurar_un_fallo_de_archivos_no_aborta(db, monkeypatch):
     from app.services import squid_service as ss
     monkeypatch.setattr(ss, "write_passwd_file", lambda d: (_ for _ in ()).throw(OSError("disco lleno")))

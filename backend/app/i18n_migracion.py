@@ -133,6 +133,8 @@ NUEVAS: dict[str, dict[str, str]] = {
             "This backup includes encrypted credentials: it asks for the password to restore them.",
         "La contraseña del backup debe tener al menos 8 caracteres.": "The backup password must be at least 8 characters long.",
         "La configuración restaurada ya se aplicó a Squid.": "The restored configuration has already been applied to Squid.",
+        "Los datos se restauraron, pero aplicarlos a Squid falló: {m}. Corrige el problema y pulsa «Aplicar cambios».":
+            "The data was restored, but applying it to Squid failed: {m}. Fix the problem and click «Apply changes».",
         "La configuración restaurada está pendiente: pulsa «Aplicar cambios» para activarla.":
             "The restored configuration is pending: click «Apply changes» to activate it.",
         "Lo subido supera el tamaño máximo para analizar.": "What was uploaded exceeds the maximum size to analyze.",
@@ -356,6 +358,8 @@ NUEVAS: dict[str, dict[str, str]] = {
             "Este backup inclui credenciais criptografadas: peça a senha para restaurá-las.",
         "La contraseña del backup debe tener al menos 8 caracteres.": "A senha do backup deve ter pelo menos 8 caracteres.",
         "La configuración restaurada ya se aplicó a Squid.": "A configuração restaurada já foi aplicada ao Squid.",
+        "Los datos se restauraron, pero aplicarlos a Squid falló: {m}. Corrige el problema y pulsa «Aplicar cambios».":
+            "Os dados foram restaurados, mas aplicá-los ao Squid falhou: {m}. Corrija o problema e clique em «Aplicar alterações».",
         "La configuración restaurada está pendiente: pulsa «Aplicar cambios» para activarla.":
             "A configuração restaurada está pendente: clique em «Aplicar alterações» para ativá-la.",
         "Lo subido supera el tamaño máximo para analizar.": "O que foi enviado excede o tamanho máximo para análise.",

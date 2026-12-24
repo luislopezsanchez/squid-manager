@@ -603,8 +603,18 @@ def _despues_de_restaurar(db: Session, admin: Admin, aplicar: bool, salida: dict
     if aplicar:
         resultado = apply_squid_config(db)
         salida["aplicado"] = {"status": resultado.get("status"), "message": resultado.get("message")}
-    salida.setdefault("avisos", []).append(
-        "La configuración restaurada" + (" ya se aplicó a Squid." if aplicar else " está pendiente: pulsa «Aplicar cambios» para activarla."))
+        if resultado.get("status") != "ok":
+            # Los datos sí quedaron restaurados, pero Squid sigue con la configuración anterior: no es un éxito
+            # (auditoría 2026-12-24, FUN-1).
+            salida["status"] = "parcial"
+            salida.setdefault("avisos", []).append(
+                f"Los datos se restauraron, pero aplicarlos a Squid falló: {resultado.get('message')}. "
+                "Corrige el problema y pulsa «Aplicar cambios».")
+        else:
+            salida.setdefault("avisos", []).append("La configuración restaurada ya se aplicó a Squid.")
+    else:
+        salida.setdefault("avisos", []).append(
+            "La configuración restaurada está pendiente: pulsa «Aplicar cambios» para activarla.")
     try:
         purge_credentials()
     except Exception:

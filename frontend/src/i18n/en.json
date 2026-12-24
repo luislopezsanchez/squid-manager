@@ -1528,6 +1528,7 @@
   "Archivo principal": "Main file",
   "Archivos de usuarios": "User files",
   "Backup creado ({tam})": "Backup created ({tam})",
+  "Backup restaurado, pero no se pudo aplicar a Squid": "Backup restored, but it could not be applied to Squid",
   "Backup restaurado": "Backup restored",
   "Backup restaurado: {a} ACLs, {r} reglas, {u} usuarios": "Backup restored: {a} ACLs, {r} rules, {u} users",
   "Combinar: agregar y actualizar, sin eliminar nada": "Merge: add and update, without deleting anything",
