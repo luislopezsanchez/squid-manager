@@ -25,6 +25,7 @@ def test_los_logins_fallidos_esperan_sin_ocupar_hilos(monkeypatch):
     monkeypatch.setattr(rutas_auth, "failed_login_count", lambda u: 5)
     monkeypatch.setattr(rutas_auth, "login_attempts_exceeded", lambda u: False)
     monkeypatch.setattr(rutas_auth, "login_failure_delay", lambda n: 0.3)
+    monkeypatch.setattr(rutas_auth, "_get_client_ip", lambda r: r.client.host)  # sin DNS de por medio
 
     async def muchos():
         anyio.to_thread.current_default_thread_limiter().total_tokens = 2   # pool diminuto a proposito
