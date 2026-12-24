@@ -86,31 +86,22 @@ def _actualizar_conectados(activos_ahora: set[str]) -> list[dict]:
 # archivo escribible por squidmgr- para que el proceso lo sobrescriba.
 # Impacto bajo (no son datos sensibles, los errores se tragan), pero el
 # patron no conviene repetirlo (auditoria 2026-09-09, hallazgo 05-004).
-_BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
-_STATE_FILE = str(_BACKEND_DIR / ".network_state.json")
+_STATE_FILE = ".network_state.json"  # dentro de STATE_DIR, ver app/utils/estado.py
 
 
 def _load_prev_state() -> dict:
     """Carga el estado anterior desde archivo (sobrevive a reloads del backend)."""
-    try:
-        from pathlib import Path
-        p = Path(_STATE_FILE)
-        if p.exists():
-            import json
-            return json.loads(p.read_text())
-    except Exception:
-        pass
-    return {"timestamp": 0, "rx_bytes": 0, "tx_bytes": 0}
+    from app.utils import estado
+
+    datos = estado.leer_json(_STATE_FILE)
+    return datos if isinstance(datos, dict) else {"timestamp": 0, "rx_bytes": 0, "tx_bytes": 0}
 
 
 def _save_prev_state(state: dict):
     """Guarda el estado en archivo."""
-    try:
-        from pathlib import Path
-        import json
-        Path(_STATE_FILE).write_text(json.dumps(state))
-    except Exception:
-        pass
+    from app.utils import estado
+
+    estado.guardar_json(_STATE_FILE, state)
 
 
 # El cliente de Docker se reutiliza: antes se creaba uno nuevo con from_env()

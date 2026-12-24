@@ -110,6 +110,14 @@ def iter_lines_reverse(path: str, max_lines: int = MAX_SCAN_LINES):
         logger.error(f"Error leyendo access.log: {e}")
 
 
+def fin_del_log() -> int:
+    """Tamaño actual del access.log: posición inicial de un seguidor sin estado previo (no reprocesa el pasado)."""
+    try:
+        return Path(ACCESS_LOG_PATH).stat().st_size
+    except OSError:
+        return 0
+
+
 def read_new_lines(offset: int) -> tuple[list[str], int]:
     """Lee las líneas nuevas del access.log desde `offset` -para un
     seguidor tipo `tail -f` que necesita saber exactamente qué es nuevo

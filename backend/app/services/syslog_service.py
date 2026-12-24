@@ -14,11 +14,11 @@ import socket
 import threading
 import time
 from datetime import datetime, timezone
-from pathlib import Path
 
 from app.database import SessionLocal
 from app.models.syslog_config import SyslogConfig
-from app.services.log_service import parse_line, read_new_lines
+from app.services.log_service import fin_del_log, parse_line, read_new_lines
+from app.utils import estado
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +30,7 @@ logger = logging.getLogger(__name__)
 # comentario ahí junto a _STATE_FILE). Mismo criterio que
 # metrics_service.py con .network_state.json -ver también la auditoría de
 # seguridad de septiembre (hallazgo 05-004) sobre rutas fijas en /tmp.
-_BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
-_STATE_FILE = str(_BACKEND_DIR / ".syslog_offset_state.json")
+_STATE_FILE = ".syslog_offset_state.json"  # dentro de STATE_DIR, ver app/utils/estado.py
 _POLL_SECONDS = 2.0
 
 _FACILITY_CODES = {
@@ -44,20 +43,15 @@ _SEVERITY_INFO = 6  # Informational: es tráfico normal de proxy, no un error de
 
 
 def _load_offset() -> int:
-    try:
-        p = Path(_STATE_FILE)
-        if p.exists():
-            return json.loads(p.read_text()).get("offset", 0)
-    except Exception:
-        pass
-    return 0
+    datos = estado.leer_json(_STATE_FILE)
+    if not isinstance(datos, dict):
+        # Sin posicion previa se empieza al final: releer desde 0 imputaria todo el log historico de golpe.
+        return fin_del_log()
+    return int(datos.get("offset", 0))
 
 
 def _save_offset(offset: int) -> None:
-    try:
-        Path(_STATE_FILE).write_text(json.dumps({"offset": offset}))
-    except Exception:
-        pass
+    estado.guardar_json(_STATE_FILE, {"offset": offset})
 
 
 def _pri(facility: str) -> int:
