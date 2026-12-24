@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     # proyecto. Cada instalación puede cambiarlo (por ejemplo, al correo de su propio equipo de soporte)
     # o dejarlo VACÍO para no enviar nada por correo: el mensaje siempre queda guardado en esta
     # instalación. Solo se envía si hay un SMTP configurado en Notificaciones, y sale por ese SMTP.
-    CONTACT_EMAIL: str = "networkingenier@gmail.com"
+    CONTACT_EMAIL: str = ""  # vacío = el formulario de Contacto solo se guarda aquí (auditoría 2026-12-24, PRI-1)
 
     # Coste de bcrypt para las contraseñas de los usuarios del proxy.
     # htpasswd usa 5 por defecto, muy por debajo de lo recomendado.

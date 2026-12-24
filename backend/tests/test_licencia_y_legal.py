@@ -86,9 +86,12 @@ def test_el_destino_del_contacto_es_configurable(monkeypatch):
     assert ok is False and "desactivado" in detalle and enviados == []
 
 
-def test_el_correo_del_autor_es_solo_el_valor_por_defecto():
+def test_contacto_no_envia_a_nadie_por_defecto():
+    """Auditoria 2026-12-24, PRI-1: antes el valor por defecto era el correo del autor."""
     from app.config import Settings
-    assert Settings.model_fields["CONTACT_EMAIL"].default == "networkingenier@gmail.com"
+    assert Settings.model_fields["CONTACT_EMAIL"].default == ""
     assert "DESTINO_SOPORTE" not in _leer("backend/app/services/notification_service.py")
-    assert "CONTACT_EMAIL: ${CONTACT_EMAIL-" in _leer("docker-compose.yml")
+    for rel in ("docker-compose.yml", "docker-compose.images.yml"):
+        assert "CONTACT_EMAIL: ${CONTACT_EMAIL:-}" in _leer(rel)
+    assert "\nCONTACT_EMAIL=\n" in _leer(".env.example")
     assert "CONTACT_EMAIL=${CONTACT_EMAIL}" in _leer("install-nativo.sh")
