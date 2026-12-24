@@ -460,7 +460,12 @@ ok "=========================================="
 ok "  SquidManager instalado correctamente"
 ok "=========================================="
 echo ""
-echo "  Panel web:   http://${IP_SERVIDOR}:${WEB_PORT_ACTUAL:-3000}"
+WEB_TLS_PORT_ACTUAL="$(grep -E '^WEB_TLS_PORT=' .env | cut -d= -f2 | tr -d ' \r')"
+if [ -n "$WEB_TLS_PORT_ACTUAL" ]; then
+    echo "  Panel web:   https://${IP_SERVIDOR}:${WEB_TLS_PORT_ACTUAL}  (certificado autofirmado: el navegador avisa la primera vez)"
+else
+    echo "  Panel web:   http://${IP_SERVIDOR}:${WEB_PORT_ACTUAL:-3000}"
+fi
 echo "  Proxy:       ${IP_SERVIDOR}:${PROXY_PORT_ACTUAL:-3128}"
 echo ""
 echo "  Acceso al panel:"

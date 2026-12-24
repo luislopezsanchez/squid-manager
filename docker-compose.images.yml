@@ -249,8 +249,18 @@ services:
     restart: unless-stopped
     depends_on:
       - backend
+    # Auditoria 2026-12-24 (DEP-4): HTTPS en WEB_TLS_PORT con certificado autofirmado (o el propio en el volumen
+    # frontend-tls). WEB_BIND limita a la IP de gestion (los puertos de Docker saltan ufw); WEB_HTTP_REDIRECT=1
+    # manda el HTTP a HTTPS; PANEL_HSTS=1 solo con un certificado de confianza.
+    environment:
+      WEB_TLS_PORT: ${WEB_TLS_PORT:-3443}
+      WEB_HTTP_REDIRECT: ${WEB_HTTP_REDIRECT:-0}
+      PANEL_HSTS: ${PANEL_HSTS:-0}
+    volumes:
+      - frontend-tls:/etc/nginx/tls
     ports:
-      - "${WEB_PORT:-3000}:80"
+      - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-3000}:80"
+      - "${WEB_BIND:-0.0.0.0}:${WEB_TLS_PORT:-3443}:443"
     networks:
       - squidnet
     healthcheck:
@@ -269,6 +279,7 @@ services:
 volumes:
   pgdata:
   backend-state:
+  frontend-tls:
   squid-config:
   squid-spool:
   squid-logs:

@@ -94,6 +94,7 @@ def test_no_canaliza_a_bash_desde_internet():
 # en la instalacion nativa (en Docker el backend usa su valor por defecto).
 _NO_SE_REENVIAN = {
     "DB_NAME", "DB_USER", "DB_PASS", "TOKEN_EXPIRE", "WEB_PORT", "PROXY_PORT",
+    "WEB_TLS_PORT", "WEB_HTTP_REDIRECT", "WEB_BIND", "PANEL_HSTS",  # del frontend (DEP-4), no del backend
     "DEPLOY_MODE", "NATIVE_SQUID_SERVICE",
 }
 
