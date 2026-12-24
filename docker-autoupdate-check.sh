@@ -90,7 +90,7 @@ if [ "$EN_CONTENEDOR" != "1" ] && [ -r "$PROJECT_DIR/.updater_alive" ]; then
     fi
 fi
 
-[ -f "$ESTADO" ] || exit 0  # el backend nunca escribio nada: nada que hacer
+[ -s "$ESTADO" ] || exit 0  # el backend nunca escribio nada (o el entrypoint lo dejo vacio): nada que hacer
 
 PY="$(command -v python3 || true)"
 if [ -z "$PY" ]; then
@@ -142,7 +142,7 @@ tmp = '$ESTADO.tmp'
 with open(tmp, 'w', encoding='utf-8') as f:
     json.dump(datos, f, ensure_ascii=False, indent=2)
     f.write('\n')
-os.replace(tmp, '$ESTADO')
+_st = os.stat('$ESTADO'); os.replace(tmp, '$ESTADO'); os.chown('$ESTADO', _st.st_uid, _st.st_gid)  # sigue siendo del backend
 "
 }
 
@@ -165,7 +165,7 @@ tmp = '$ESTADO.tmp'
 with open(tmp, 'w', encoding='utf-8') as f:
     json.dump(datos, f, ensure_ascii=False, indent=2)
     f.write('\n')
-os.replace(tmp, '$ESTADO')
+_st = os.stat('$ESTADO'); os.replace(tmp, '$ESTADO'); os.chown('$ESTADO', _st.st_uid, _st.st_gid)  # sigue siendo del backend
 "
 }
 
@@ -179,7 +179,7 @@ tmp = '$ESTADO.tmp'
 with open(tmp, 'w', encoding='utf-8') as f:
     json.dump(datos, f, ensure_ascii=False, indent=2)
     f.write('\n')
-os.replace(tmp, '$ESTADO')
+_st = os.stat('$ESTADO'); os.replace(tmp, '$ESTADO'); os.chown('$ESTADO', _st.st_uid, _st.st_gid)  # sigue siendo del backend
 "
 }
 

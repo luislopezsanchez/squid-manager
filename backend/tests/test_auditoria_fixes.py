@@ -174,12 +174,12 @@ def test_los_scripts_de_root_no_ejecutan_el_env():
 
 def test_cargar_env_seguro_no_ejecuta_nada(tmp_path):
     env = tmp_path / ".env"
-    env.write_text('A=1\nB="dos palabras"\nC=$(touch %s/pwned)\nexport D=4\n# comentario\n' % tmp_path)
+    env.write_text('DB_USER=1\nDB_NAME="dos palabras"\nDB_PASS=$(touch %s/pwned)\nexport WEB_PORT=4\nA=5\n# comentario\n' % tmp_path)
     script = _leer("backup-database.sh")
     funcion = script[script.index("cargar_env_seguro() {"):script.index('cargar_env_seguro "$PROJECT_DIR/.env"')]
-    salida = subprocess.run(["bash", "-c", funcion + f'\ncargar_env_seguro {env}\necho "$A|$B|$C|$D"'],
+    salida = subprocess.run(["bash", "-c", funcion + f'\ncargar_env_seguro {env}\necho "$DB_USER|$DB_NAME|$DB_PASS|$WEB_PORT|${{A-}}"'],
                             capture_output=True, text=True).stdout.strip()
-    assert salida == f"1|dos palabras|$(touch {tmp_path}/pwned)|4"
+    assert salida == f"1|dos palabras|$(touch {tmp_path}/pwned)|4|"  # A no esta en la lista blanca
     assert not (tmp_path / "pwned").exists()
 
 

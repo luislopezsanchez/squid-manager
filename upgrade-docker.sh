@@ -50,6 +50,9 @@ cargar_env_seguro() {
     while IFS= read -r linea || [ -n "$linea" ]; do
         [[ "$linea" =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
         clave="${BASH_REMATCH[2]}"; valor="${BASH_REMATCH[3]}"
+        # Lista blanca: en Docker el .env lo puede escribir el backend, y una clave como BASH_ENV, PATH, LD_PRELOAD o
+        # PROJECT_DIR le daria root a traves de este script (auditoria 2026-12-24, DEP-2).
+        [[ "$clave" =~ ^(DB_USER|DB_NAME|DB_PASS|WEB_PORT|PROXY_PORT|DEPLOY_MODE|RETENCION_DIAS_BACKUP|HTTPS?_PROXY|NO_PROXY|https?_proxy|no_proxy)$ ]] || continue
         if [[ "$valor" =~ ^\"(.*)\"[[:space:]]*$ ]] || [[ "$valor" =~ ^\'(.*)\'[[:space:]]*$ ]]; then valor="${BASH_REMATCH[1]}"; fi
         export "$clave=$valor"
     done < "$f"
@@ -106,9 +109,19 @@ if [ -z "${SQUIDMGR_UPGRADE_DETACHED:-}" ] && [ -z "${SQUIDMGR_UPGRADE_FOREGROUN
 fi
 # ----------------------------------------------------------------------
 
+# El directorio del proyecto vuelve a ser de root: versiones anteriores se lo daban al usuario del backend, que asi
+# podia reemplazar los scripts que este proceso ejecuta como root (auditoria 2026-12-24, DEP-2). El backend solo
+# conserva los archivos que escribe (ver backend/entrypoint.sh).
+if [ "$(id -u)" = "0" ] && [ "$(stat -c %u "$PROJECT_DIR")" != "0" ]; then
+    chown root:root "$PROJECT_DIR" && chmod 755 "$PROJECT_DIR"
+fi
+
 echo "=== 1. Backup antes de actualizar ==="
-if [ -x "$PROJECT_DIR/backup-database.sh" ]; then
-    "$PROJECT_DIR/backup-database.sh" || echo "AVISO: el backup fallo; se continua igual, pero revisa el motivo antes de confiar en el upgrade."
+# Copia propiedad de root (imagen del updater o /usr/local/lib del host), nunca la del checkout.
+SCRIPT_BACKUP=/usr/local/lib/squidmanager/backup-database.sh
+[ -x "$SCRIPT_BACKUP" ] || SCRIPT_BACKUP="$PROJECT_DIR/backup-database.sh"
+if [ -x "$SCRIPT_BACKUP" ]; then
+    PROJECT_DIR="$PROJECT_DIR" "$SCRIPT_BACKUP" || echo "AVISO: el backup fallo; se continua igual, pero revisa el motivo antes de confiar en el upgrade."
 else
     echo "AVISO: no se encontro backup-database.sh; se continua sin backup previo."
 fi
@@ -211,6 +224,9 @@ elif [ "$(id -u)" = "0" ]; then
     install -o root -g root -m 755 "$PROJECT_DIR/upgrade-docker.sh" \
         /usr/local/lib/squidmanager/upgrade-docker.sh \
         || echo "AVISO: no se pudo instalar la copia de upgrade-docker.sh del temporizador."
+    install -o root -g root -m 755 "$PROJECT_DIR/backup-database.sh" \
+        /usr/local/lib/squidmanager/backup-database.sh \
+        || echo "AVISO: no se pudo instalar la copia de backup-database.sh del temporizador."
 
     cat > /etc/systemd/system/squidmanager-docker-autoupdate.service <<EOF
 [Unit]

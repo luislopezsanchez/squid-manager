@@ -18,6 +18,10 @@
 set -euo pipefail
 
 mkdir -p /etc/squid
+# Estado de los hilos de fondo (volumen backend-state, ver app/utils/estado.py).
+if [ -n "${STATE_DIR:-}" ]; then
+    mkdir -p "$STATE_DIR" && chown squidmgr:proxy "$STATE_DIR" && chmod 750 "$STATE_DIR"
+fi
 # Todo /etc/squid pasa al usuario del backend EXCEPTO ssl_cert: ahi esta la clave privada de la CA de
 # SSL-bump, que el backend nunca lee (solo el certificado publico). Antes se le entregaba tambien, y
 # comprometer el backend permitia hacer MITM de todos los clientes que confian en esa CA.
@@ -41,9 +45,14 @@ fi
 # proceso para nada y no hace falta tocarle el dueño, que además rompería
 # los permisos con los que un admin humano espera encontrarse el checkout
 # de git en el host.
+#
+# Auditoria 2026-12-24 (DEP-2): el directorio YA NO se le da al backend. Con el directorio suyo podia reemplazar
+# los scripts que root ejecuta al actualizar. Solo recibe los dos archivos que escribe; los reescribe en su sitio
+# (sin temporal + rename, que exigiria el directorio).
 if [ -n "${PROJECT_DIR:-}" ] && [ -d "$PROJECT_DIR" ]; then
-    chown squidmgr:proxy "$PROJECT_DIR"
     [ -f "$PROJECT_DIR/.env" ] && chown squidmgr:proxy "$PROJECT_DIR/.env"
+    [ -e "$PROJECT_DIR/.update_state.json" ] || install -m 644 /dev/null "$PROJECT_DIR/.update_state.json"
+    [ -L "$PROJECT_DIR/.update_state.json" ] || chown squidmgr:proxy "$PROJECT_DIR/.update_state.json"
 fi
 
 exec gosu squidmgr "$@"

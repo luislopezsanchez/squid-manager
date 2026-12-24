@@ -49,7 +49,7 @@ def test_un_backup_fallido_no_bloquea_el_resto():
     backup impida actualizar del todo -set -e exigiria manejar el error
     explicitamente, que es lo que hace el || de abajo."""
     contenido = _script()
-    assert '"$PROJECT_DIR/backup-database.sh" ||' in contenido
+    assert '"$SCRIPT_BACKUP" ||' in contenido
 
 
 def test_descarta_cambios_locales_antes_de_cambiar_de_rama():

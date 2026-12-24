@@ -167,6 +167,16 @@ def sync_env_port(new_port: str) -> tuple[bool, str]:
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, env_file)
+    except PermissionError:
+        # El directorio del proyecto es de root (auditoria 2026-12-24, DEP-2): solo el .env es del backend.
+        try:
+            with open(env_file, "r+") as f:
+                f.write(updated)
+                f.truncate()
+                f.flush()
+                os.fsync(f.fileno())
+        except Exception as e:
+            return False, f"No se pudo escribir el .env: {e}"
     except Exception as e:
         try:
             tmp.unlink(missing_ok=True)
