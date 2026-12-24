@@ -19,7 +19,6 @@ from app.services.runtime import get_runtime
 # implementacion es especifica de Docker y vive con el resto de ese modo.
 from app.services.runtime.docker_runtime import (  # noqa: F401
     project_dir as _project_dir,
-    sync_env_port,
 )
 from app.utils import utcnow
 
@@ -868,9 +867,13 @@ def _apply_squid_config(db) -> dict:
 
     apply_progress.avanzar(apply_progress.PASO_RECARGANDO)
 
-    # 5a. Cambió el puerto: hay que recrear el contenedor.
+    # 5a. Cambió el puerto: hay que publicarlo de nuevo. En Docker lo hace el servicio de actualización
+    # (el backend ya no puede crear contenedores, DEP-3), así que el resto de la configuración se recarga aquí.
     if port_changed:
         ok, restart_msg = restart_squid()
+        if ok and get_runtime().name == "docker":
+            ok, reload_msg = reload_squid()
+            restart_msg = f"{restart_msg}. {reload_msg}"
         if ok:
             mark_clean()
         return {

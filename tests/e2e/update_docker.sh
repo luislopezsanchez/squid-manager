@@ -67,8 +67,9 @@ grep -q "Servicio de actualizaciones (updater) en marcha" "$WORK/install.log" ||
 # El fallo original: `install: cannot create regular file '/usr/local/lib/squidmanager/...': No such file or directory`.
 if grep -q "cannot create regular file" "$WORK/install.log"; then fallar "el instalador no pudo crear los scripts del temporizador"; fi
 
-WEB_PORT="$(grep -E '^WEB_PORT=' .env | cut -d= -f2 || true)"; WEB_PORT="${WEB_PORT:-3000}"
-API="http://127.0.0.1:${WEB_PORT}/api"
+# Desde DEP-4 el HTTP publicado redirige a HTTPS (certificado autofirmado): se habla con el panel por HTTPS.
+WEB_TLS_PORT="$(grep -E '^WEB_TLS_PORT=' .env | cut -d= -f2 || true)"; WEB_TLS_PORT="${WEB_TLS_PORT:-3443}"
+API="https://127.0.0.1:${WEB_TLS_PORT}/api"
 
 paso "Esperando a que el panel responda"
 for _ in $(seq 1 60); do
@@ -91,19 +92,27 @@ paso "Entrando al panel como administrador"
 ./reset-admin-password.sh admin "$CLAVE_ADMIN" >/dev/null
 TOKEN=""
 login() {
-    curl -fsS -X POST "$API/auth/login" -d username=admin --data-urlencode "password=$1" 2>/dev/null \
+    curl -kfsS -X POST "$API/auth/login" -d username=admin --data-urlencode "password=$1" 2>/dev/null \
         | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("access_token",""),d.get("must_change_password",False))'
 }
-read -r TOKEN CAMBIAR < <(login "$CLAVE_ADMIN")
-[ -n "$TOKEN" ] || fallar "no se pudo iniciar sesion"
+for _ in $(seq 1 30); do curl -ksS -o /dev/null "https://127.0.0.1:${WEB_TLS_PORT}/health" 2>/dev/null && break; sleep 2; done
+read -r TOKEN CAMBIAR < <(login "$CLAVE_ADMIN") || true
+if [ -z "$TOKEN" ]; then
+    set +e +o pipefail
+    docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}'
+    grep -E '^WEB' .env
+    docker logs --tail 40 squidmgr-frontend 2>&1
+    curl -ksv -X POST "$API/auth/login" -d username=admin --data-urlencode "password=$CLAVE_ADMIN" 2>&1 | grep -vi 'password' | tail -15
+    fallar "no se pudo iniciar sesion"
+fi
 if [ "$CAMBIAR" = "True" ]; then
-    curl -fsS -X PUT "$API/admins/change-password" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+    curl -kfsS -X PUT "$API/admins/change-password" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
         -d "{\"current_password\":\"$CLAVE_ADMIN\",\"new_password\":\"${CLAVE_ADMIN}-nueva\"}" >/dev/null
     CLAVE_ADMIN="${CLAVE_ADMIN}-nueva"
     read -r TOKEN _ < <(login "$CLAVE_ADMIN")
 fi
 estado() {
-    curl -fsS "$API/update/estado" -H "Authorization: Bearer $TOKEN" | python3 -c '
+    curl -kfsS "$API/update/estado" -H "Authorization: Bearer $TOKEN" | python3 -c '
 import sys, json
 d = json.load(sys.stdin)
 print("{} {} {}".format(d["request"]["approved"], d["apply"]["status"], (d["check"]["local_commit"] or "")[:7]))'
@@ -121,7 +130,7 @@ actualizar_con() {  # $1: descripcion  $2: archivo a tocar  $3: texto a anadir
     nuevo="$(git -C "$clon" rev-parse --short HEAD)"
     echo "commit nuevo en el origen: $nuevo"
 
-    curl -fsS -X POST "$API/update/aprobar" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{}' >/dev/null \
+    curl -kfsS -X POST "$API/update/aprobar" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{}' >/dev/null \
         || fallar "el panel rechazo «Actualizar ahora»"
     local t0 ultimo="" actual
     t0="$(date +%s)"

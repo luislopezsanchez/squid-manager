@@ -1,0 +1,22 @@
+# Auditoria 2026-12-24 (SUP-3): avisos y PRs de actualizacion para todo lo fijado (dependencias, imagenes base por
+# digest y acciones de GitHub). Semanal y agrupado para no inundar de PRs.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule: { interval: weekly }
+    groups: { python: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    groups: { npm: { patterns: ["*"] } }
+  - package-ecosystem: docker
+    directories: [/backend, /frontend, /squid, /updater]
+    schedule: { interval: weekly }
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups: { acciones: { patterns: ["*"] } }

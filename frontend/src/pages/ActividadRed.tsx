@@ -1,3 +1,4 @@
+import { siVisible } from '../utils/visible'
 import { useEffect, useState } from 'react'
 import { traducir } from '../i18n'
 import { api, getToken, type RangoFechas } from '../api/client'
@@ -131,7 +132,7 @@ export default function ActividadRed() {
   useEffect(() => {
     setLoading(true)
     cargar()
-    const interval = setInterval(cargar, 30000)
+    const interval = setInterval(siVisible(cargar), 30000)
     return () => clearInterval(interval)
     // porDatos entra a proposito: cambia que metrica ordena el top de
     // usuarios (bytes o peticiones), no solo que numero se muestra -ver

@@ -8,6 +8,7 @@ nombre coincide con el de un admin), y el de un admin NO abre el portal.
 from datetime import timedelta
 from types import SimpleNamespace
 
+import asyncio
 import pytest
 from fastapi import BackgroundTasks
 from fastapi import HTTPException
@@ -220,7 +221,9 @@ def test_con_el_modulo_apagado_el_login_no_prueba_usuarios_del_proxy(monkeypatch
     monkeypatch.setattr(auth_routes.modules_service, "is_enabled", lambda *_a, **_k: False)
     llamadas = []
     monkeypatch.setattr(auth_routes, "authenticate_proxy_user", lambda *a, **k: llamadas.append(a))
-    monkeypatch.setattr(auth_routes.time, "sleep", lambda _s: None)
+    async def _sin_esperar(_s):
+        return None
+    monkeypatch.setattr(auth_routes, "_esperar", _sin_esperar)
     monkeypatch.setattr(auth_routes, "queue_notification", lambda *a, **k: None)
 
     class _DB:
@@ -228,9 +231,9 @@ def test_con_el_modulo_apagado_el_login_no_prueba_usuarios_del_proxy(monkeypatch
         def commit(self): pass
 
     with pytest.raises(HTTPException) as e:
-        auth_routes.login(request=SimpleNamespace(client=SimpleNamespace(host="198.51.100.1"), headers={}),
-                          background_tasks=BackgroundTasks(),
-                          form_data=SimpleNamespace(username="ana", password="x"), db=_DB())
+        asyncio.run(auth_routes.login(request=SimpleNamespace(client=SimpleNamespace(host="198.51.100.1"), headers={}),
+                                      background_tasks=BackgroundTasks(),
+                                      form_data=SimpleNamespace(username="ana", password="x"), db=_DB()))
     assert e.value.status_code == 401
     assert llamadas == []
 

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime
 from pydantic import BaseModel
 
+from app.utils.secretos import MENSAJE, falta_reescribir
 from app.database import get_db
 from app.models.admin import Admin
 from app.models.ldap_config import LdapConfig
@@ -107,6 +108,9 @@ def update_ldap_config(
 
     config = db.query(LdapConfig).first()
     bind_password_cambio = bool(data.bind_password and data.bind_password != "***")
+    if config and falta_reescribir(bool(config.bind_password), bind_password_cambio, (config.server_url, config.bind_dn),
+                                   (data.server_url, data.bind_dn)):
+        raise HTTPException(400, detail=MENSAJE.format(que="la contraseña de enlace"))
     if config:
         config.server_url = data.server_url
         config.bind_dn = data.bind_dn

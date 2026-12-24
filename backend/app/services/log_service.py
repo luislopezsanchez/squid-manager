@@ -138,27 +138,10 @@ def read_new_lines(offset: int) -> tuple[list[str], int]:
     if size < offset:
         offset = 0
 
-    with open(p, "rb") as f:
-        f.seek(offset)
-        chunk = f.read()
-
-    if not chunk:
-        return [], offset
-
-    # La última línea puede estar incompleta si se leyó a mitad de escritura;
-    # se deja para la próxima pasada en vez de reenviarla partida.
-    text = chunk.decode("utf-8", errors="replace")
-    if text.endswith("\n"):
-        new_offset = offset + len(chunk)
-        lines = text.splitlines()
-    else:
-        last_nl = text.rfind("\n")
-        if last_nl == -1:
-            return [], offset
-        new_offset = offset + len(text[: last_nl + 1].encode("utf-8"))
-        lines = text[:last_nl].splitlines()
-
-    return lines, new_offset
+    # Como mucho _MAX_BYTES por pasada (auditoría 2026-12-24, REN-1); la última línea, si está a medio escribir, se
+    # deja para la próxima pasada en vez de reenviarla partida.
+    from app.services.rollup_service import _leer_lineas_desde
+    return _leer_lineas_desde(str(p), offset)
 
 
 def parse_line(line: str) -> dict | None:

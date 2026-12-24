@@ -1,3 +1,4 @@
+import { siVisible } from '../utils/visible'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { traducir } from '../i18n'
@@ -49,7 +50,7 @@ export default function Panorama() {
       .catch(() => setError(true))
       .finally(() => setCargando(false))
     cargar()
-    const id = setInterval(cargar, 60000)
+    const id = setInterval(siVisible(cargar), 60000)
     return () => clearInterval(id)
   }, [ventana])
 

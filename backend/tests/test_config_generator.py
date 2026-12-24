@@ -179,6 +179,11 @@ def test_generate_empty_config():
     assert "http_port" in config  # al menos el puerto por defecto
 
 
+def test_paginas_de_error_sin_datos_de_la_peticion():
+    """Auditoria 2026-12-24, SUP-2: mitigacion de CVE-2025-62168 (credenciales en las paginas de error)."""
+    assert "\nemail_err_data off\n" in generate_squid_config(FakeDB())
+
+
 def test_acl_no_referenciada_por_ninguna_regla_no_se_declara():
     """Una ACL creada pero que ninguna regla ni delay pool usa todavía no le
     cuesta nada a Squid: no se declara en absoluto (ni su línea básica), a

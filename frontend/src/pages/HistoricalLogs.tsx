@@ -63,6 +63,7 @@ export default function HistoricalLogs() {
 
   const [entries, setEntries] = useState<EntradaHistorica[]>([])
   const [totalMatched, setTotalMatched] = useState(0)
+  const [totalExacto, setTotalExacto] = useState(true)
   const [loadingEntries, setLoadingEntries] = useState(false)
   const [offset, setOffset] = useState(0)
   const [exportFormat, setExportFormat] = useState<'csv' | 'ndjson'>('csv')
@@ -102,6 +103,7 @@ export default function HistoricalLogs() {
     }).then(data => {
       setEntries(data.entries)
       setTotalMatched(data.total_matched)
+      setTotalExacto(data.total_exacto !== false)
     }).catch(e => showToast(e.message, 'error')).finally(() => setLoadingEntries(false))
   }, [seleccion, offset, fUser, fStatus, fDomain, fDenied])
 
@@ -315,7 +317,7 @@ export default function HistoricalLogs() {
           </div>
 
           <div className="flex items-center justify-between mt-4 text-sm">
-            <span className="text-ink-3">{traducir("Mostrando")} {totalMatched === 0 ? 0 : offset + 1}–{Math.min(offset + limit, totalMatched)} {traducir("de")} {totalMatched}</span>
+            <span className="text-ink-3">{traducir("Mostrando")} {totalMatched === 0 ? 0 : offset + 1}–{Math.min(offset + limit, totalMatched)} {traducir("de")} {totalExacto ? totalMatched : `${totalMatched}+`}</span>
             <div className="flex gap-2">
               <button onClick={() => setOffset(Math.max(0, offset - limit))} disabled={offset === 0}
                 className="px-3 py-1.5 border border-line rounded-lg disabled:opacity-40 hover:bg-brand-50 inline-flex items-center gap-1.5"><IconChevronLeft className="w-3.5 h-3.5" />{traducir("Anterior")}</button>

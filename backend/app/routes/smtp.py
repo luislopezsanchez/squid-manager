@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
+from app.utils.secretos import MENSAJE, falta_reescribir
 from app.database import get_db
 from app.models.admin import Admin
 from app.models.audit_log import AuditLog
@@ -68,6 +69,9 @@ def update_config(
     """Actualizar la configuración SMTP."""
     config = _get_or_create_config(db)
     password_cambio = bool(data.smtp_password)
+    if falta_reescribir(bool(config.smtp_password), password_cambio, (config.smtp_host, config.smtp_port, config.smtp_user),
+                        (data.smtp_host, data.smtp_port, data.smtp_user)):
+        raise HTTPException(400, detail=MENSAJE.format(que="la contraseña SMTP"))
 
     config.smtp_host = data.smtp_host
     config.smtp_port = data.smtp_port

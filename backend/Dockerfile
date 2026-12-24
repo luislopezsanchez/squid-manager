@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 WORKDIR /app
 
@@ -62,8 +62,10 @@ RUN useradd -u 999 -g proxy -m -d /home/squidmgr -s /usr/sbin/nologin squidmgr
 ENV HOME=/home/squidmgr
 
 # Copiar requirements e instalar dependencias Python
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# requirements.lock: todas las dependencias, transitivas incluidas, con sus hashes (auditoria 2026-12-24, SUP-3).
+# Se regenera con: pip-compile --generate-hashes --allow-unsafe --strip-extras -o requirements.lock requirements.txt
+COPY requirements.lock .
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
 # Copiar código
 COPY . .

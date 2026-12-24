@@ -74,7 +74,7 @@ APP_USER="${APP_USER:-squidmgr}"
 # camino como "el" procedimiento de actualizacion.
 _ENV_PREVIO="$INSTALL_DIR/.env"
 if [ -f "$_ENV_PREVIO" ]; then
-    for _VAR in SECRET_KEY DATA_KEY WEB_PORT CORS_ORIGINS TRUSTED_PROXY_HOSTS DEBUG BCRYPT_COST ACCESS_TOKEN_EXPIRE_MINUTES ADMIN_INITIAL_PASSWORD; do
+    for _VAR in SECRET_KEY DATA_KEY WEB_PORT WEB_TLS_PORT WEB_HTTP_REDIRECT CORS_ORIGINS TRUSTED_PROXY_HOSTS DEBUG BCRYPT_COST ACCESS_TOKEN_EXPIRE_MINUTES ADMIN_INITIAL_PASSWORD; do
         if [ -z "${!_VAR:-}" ]; then
             # "|| true" en la asignacion misma, no solo en el uso de mas
             # abajo: con "set -o pipefail" activo, "grep (sin coincidencias)
@@ -111,6 +111,12 @@ if [ -f "$_ENV_PREVIO" ]; then
 fi
 
 WEB_PORT="${WEB_PORT:-3000}"
+# Panel por HTTPS (auditoria 2026-12-24, DEP-4). Una instalacion nueva redirige el HTTP a HTTPS; una que ya
+# existia sin esta clave en su .env sigue sirviendo por HTTP como hasta ahora (no cambia nada sin pedirlo).
+WEB_TLS_PORT="${WEB_TLS_PORT:-3443}"
+if [ -z "${WEB_HTTP_REDIRECT:-}" ]; then
+    if [ -f "$INSTALL_DIR/.env" ]; then WEB_HTTP_REDIRECT=0; else WEB_HTTP_REDIRECT=1; fi
+fi
 PROXY_PORT="${PROXY_PORT:-3128}"
 DB_NAME="${DB_NAME:-squidmanager}"
 DB_USER="${DB_USER:-squid}"
@@ -295,8 +301,20 @@ else
     NODE_MAJOR="$(node -v 2>/dev/null | sed 's/^v//' | cut -d. -f1 || echo 0)"
     if [ "${NODE_MAJOR:-0}" -lt 18 ]; then
         warn "Node ${NODE_MAJOR:-ausente} es demasiado antiguo o no se pudo instalar desde el repo de la distro; instalando Node 20 desde NodeSource."
-        curl -fsSL https://deb.nodesource.com/setup_20.x | bash - >/dev/null 2>&1 \
-            || fail "No se pudo anadir el repositorio de Node 20."
+        # Sin "curl | bash" (auditoria 2026-12-24, DEP-6): se anade el repositorio a mano y solo si la clave
+        # descargada es la de NodeSource (huella fijada aqui); apt verifica despues cada paquete con ella.
+        _NS_HUELLA="6F71F525282841EEDAF851B42F59B5F99B1BE0B4"
+        _NS_CLAVE="$(mktemp)"
+        curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o "$_NS_CLAVE" \
+            || fail "No se pudo descargar la clave del repositorio de Node 20."
+        gpg --show-keys --with-colons "$_NS_CLAVE" 2>/dev/null | grep -q "^fpr:::::::::${_NS_HUELLA}:" \
+            || fail "La clave descargada de NodeSource no es la esperada (${_NS_HUELLA}): no se anade el repositorio."
+        install -d -m 755 /usr/share/keyrings
+        gpg --dearmor <"$_NS_CLAVE" >/usr/share/keyrings/nodesource.gpg && chmod 644 /usr/share/keyrings/nodesource.gpg
+        rm -f "$_NS_CLAVE"
+        echo "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" \
+            >/etc/apt/sources.list.d/nodesource.list
+        apt-get update -qq >/dev/null 2>&1 || fail "No se pudo anadir el repositorio de Node 20."
         apt-get install -y -qq nodejs >/dev/null || fail "No se pudo instalar Node 20."
     fi
 fi
@@ -696,6 +714,8 @@ install -o root -g root -m 755 "$INSTALL_DIR/squid/build_monthly_index.py" \
 # del propio backend. Mismo directorio que el indexador de arriba.
 install -o root -g root -m 755 "$INSTALL_DIR/squid/delete_historical_month.sh" \
     /usr/local/lib/squidmanager/delete_historical_month.sh
+install -o root -g root -m 755 "$INSTALL_DIR/squid/disconnect_client.sh" \
+    /usr/local/lib/squidmanager/disconnect_client.sh
 ok "Consolidacion mensual de logs archivados configurada"
 
 # ============================================
@@ -705,18 +725,16 @@ paso "7. Concediendo permisos al panel"
 
 # Casi sin comodines a proposito: son las ordenes exactas que ejecuta el
 # backend, y nada mas. Es bastante menos de lo que concede montar el socket de
-# Docker, que es lo que hace falta en el otro modo. La unica excepcion es
-# "conntrack -D -s *" (terminar la conexion ya abierta de un cliente): la IP
-# es, por naturaleza, un argumento que cambia en cada uso -se valida como IP
-# real antes de llegar aca (ver runtime/native_runtime.py), y como el backend
-# nunca invoca esto con shell=True, no hay forma de colar nada mas alla de
-# esa IP en el comando real que corre.
+# Docker, que es lo que hace falta en el otro modo. La unica con argumento libre
+# es la de terminar la conexion de un cliente: pasa por disconnect_client.sh,
+# que acepta exactamente una IP de host valida (el comodin de sudo, en cambio,
+# admite cualquier resto de argumentos: auditoria 2026-12-24, DEP-5).
 cat > /etc/sudoers.d/squidmanager <<EOF
 # Permisos minimos del panel SquidManager sobre Squid.
 ${APP_USER} ALL=(root) NOPASSWD: ${SQUID_BIN} -f /etc/squid/squid.conf -k reconfigure
 ${APP_USER} ALL=(root) NOPASSWD: ${SQUID_BIN} -k parse -f /etc/squid/squid.conf.candidate
 ${APP_USER} ALL=(root) NOPASSWD: /usr/bin/systemctl restart squid
-${APP_USER} ALL=(root) NOPASSWD: /usr/sbin/conntrack -D -s *
+${APP_USER} ALL=(root) NOPASSWD: /usr/local/lib/squidmanager/disconnect_client.sh *
 # Actualizaciones (ver docs/actualizaciones-automaticas.md): el panel NUNCA ejecuta la
 # actualizacion en si, solo puede adelantar CUANDO este script -que decide
 # por su cuenta si corresponde actuar, leyendo el estado que el propio panel
@@ -816,7 +834,7 @@ if [ -z "${CONTACT_EMAIL+x}" ]; then
     if [ -f "$_ENV_PREVIO" ] && grep -q "^CONTACT_EMAIL=" "$_ENV_PREVIO"; then
         CONTACT_EMAIL="$(grep -m1 "^CONTACT_EMAIL=" "$_ENV_PREVIO" | cut -d= -f2-)"
     else
-        CONTACT_EMAIL="networkingenier@gmail.com"
+        CONTACT_EMAIL=""  # instalacion nueva: no se envia a nadie (auditoria 2026-12-24, PRI-1)
     fi
 fi
 
@@ -836,6 +854,8 @@ DEBUG=${DEBUG}
 CONTACT_EMAIL=${CONTACT_EMAIL}
 SQUID_CONFIG_PATH=/etc/squid/squid.conf
 WEB_PORT=${WEB_PORT}
+WEB_TLS_PORT=${WEB_TLS_PORT}
+WEB_HTTP_REDIRECT=${WEB_HTTP_REDIRECT}
 # PROXY_PORT no se escribe a proposito: en modo nativo el puerto vive solo
 # en el squid.conf, y aqui solo lo lee docker-compose. Tenerlo aqui era una
 # segunda copia que nadie actualizaba y que mentia en cuanto se cambiaba el
@@ -881,7 +901,15 @@ ok "Unidad systemd creada"
 # ============================================
 paso "9. Compilando el panel web"
 
-cd "$INSTALL_DIR/frontend"
+# Auditoria 2026-12-24 (DEP-6): npm ejecuta scripts de cientos de paquetes de terceros, asi que la compilacion
+# corre como "nobody" en una copia temporal (sin acceso a la instalacion ni al .env) y con "npm ci" (exactamente lo
+# fijado en package-lock.json, con sus hashes). Solo el dist/ resultante vuelve, como root.
+_BUILD_DIR="$(mktemp -d)"
+cp -a "$INSTALL_DIR/frontend/." "$_BUILD_DIR/"
+rm -rf "$_BUILD_DIR/node_modules" "$_BUILD_DIR/dist"
+chown -R nobody:"$(id -gn nobody)" "$_BUILD_DIR"
+COMO_NOBODY=(runuser -u nobody -- env HOME="$_BUILD_DIR" npm_config_cache="$_BUILD_DIR/.npm-cache")
+cd "$_BUILD_DIR"
 # npm 9 (el que trae Ubuntu 24.04) NO envia las credenciales de un proxy con usuario y clave
 # (responde 407 aunque curl y pip si funcionen con la misma URL: comprobado con un proxy
 # autenticado). Con ese caso se usa una copia de npm 10, bajada con curl, solo para compilar.
@@ -891,20 +919,29 @@ if [[ "${https_proxy:-${HTTPS_PROXY:-}}" == *@* ]]; then
     if [ "${_NPM_MAYOR:-0}" -lt 10 ]; then
         info "npm $(npm --version) no envia las credenciales del proxy: se usa una copia de npm 10 solo para compilar el panel."
         _NPM10_DIR="$(mktemp -d)"
+        # Integridad publicada por el registro para npm 10.9.2, fijada aqui (DEP-6).
+        _NPM10_SHA512="iriPEPIkoMYUy3F6f3wwSZAU93E0Eg6cHwIR6jzzOXWSy+SD/rOODEs74cVONHKSx2obXtuUoyidVEhISrisgQ=="
         if curl -fsSL -o "$_NPM10_DIR/npm.tgz" https://registry.npmjs.org/npm/-/npm-10.9.2.tgz \
+           && [ "$(openssl dgst -sha512 -binary "$_NPM10_DIR/npm.tgz" | base64 -w0)" = "$_NPM10_SHA512" ] \
            && tar xzf "$_NPM10_DIR/npm.tgz" -C "$_NPM10_DIR" && [ -f "$_NPM10_DIR/package/bin/npm-cli.js" ]; then
+            chmod -R a+rX "$_NPM10_DIR"
             NPM_CMD=(node "$_NPM10_DIR/package/bin/npm-cli.js")
         else
-            warn "No se pudo bajar npm 10 por el proxy; se intenta con el npm del sistema."
+            warn "No se pudo bajar (o verificar) npm 10 por el proxy; se intenta con el npm del sistema."
         fi
     fi
 fi
 _NPM_LOG="$(mktemp)"
-"${NPM_CMD[@]}" install --silent --no-audit --no-fund >"$_NPM_LOG" 2>&1 \
-    || { tail -n 8 "$_NPM_LOG" >&2; fail "npm install fallo. Si el servidor sale por un proxy, revisa /etc/squidmanager/proxy.env (docs/instalacion-tras-proxy.md)."; }
-"${NPM_CMD[@]}" run build >"$_NPM_LOG" 2>&1 || { tail -n 8 "$_NPM_LOG" >&2; fail "La compilacion del frontend fallo."; }
+"${COMO_NOBODY[@]}" "${NPM_CMD[@]}" ci --silent --no-audit --no-fund >"$_NPM_LOG" 2>&1 \
+    || { tail -n 8 "$_NPM_LOG" >&2; fail "npm ci fallo. Si el servidor sale por un proxy, revisa /etc/squidmanager/proxy.env (docs/instalacion-tras-proxy.md)."; }
+"${COMO_NOBODY[@]}" "${NPM_CMD[@]}" run build >"$_NPM_LOG" 2>&1 || { tail -n 8 "$_NPM_LOG" >&2; fail "La compilacion del frontend fallo."; }
 rm -f "$_NPM_LOG"
 [ -f dist/index.html ] || fail "La compilacion no genero dist/index.html."
+rm -rf "$INSTALL_DIR/frontend/dist"
+cp -r dist "$INSTALL_DIR/frontend/dist"
+chown -R root:root "$INSTALL_DIR/frontend/dist"
+cd "$INSTALL_DIR/frontend"
+rm -rf "$_BUILD_DIR" "${_NPM10_DIR:-}"
 ok "Panel compilado en $INSTALL_DIR/frontend/dist"
 
 # En un servidor compartido (con otros servicios en el mismo host, no solo
@@ -931,11 +968,32 @@ fi
 
 # nginx sirve los estaticos y hace de pasarela hacia la API, igual que en el
 # modo Docker: el backend nunca se expone directamente.
+# Certificado del panel: uno propio en /etc/squidmanager/tls (panel.crt + panel.key) o, si no hay, autofirmado.
+TLS_DIR=/etc/squidmanager/tls
+install -d -m 700 "$TLS_DIR"
+if [ ! -s "$TLS_DIR/panel.crt" ] || [ ! -s "$TLS_DIR/panel.key" ]; then
+    openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=$(hostname -f 2>/dev/null || hostname)" \
+        -addext "subjectAltName=DNS:$(hostname -f 2>/dev/null || hostname),DNS:localhost,IP:127.0.0.1" \
+        -keyout "$TLS_DIR/panel.key" -out "$TLS_DIR/panel.crt" 2>/dev/null \
+        || fail "No se pudo crear el certificado del panel en $TLS_DIR"
+    chmod 600 "$TLS_DIR/panel.key"
+    ok "Certificado autofirmado del panel creado en $TLS_DIR (puedes reemplazarlo por uno propio)"
+fi
 cat > /etc/nginx/sites-available/squidmanager <<EOF
 server {
     listen ${WEB_PORT};
     listen [::]:${WEB_PORT};
+    listen ${WEB_TLS_PORT} ssl;
+    listen [::]:${WEB_TLS_PORT} ssl;
+    ssl_certificate     ${TLS_DIR}/panel.crt;
+    ssl_certificate_key ${TLS_DIR}/panel.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
     server_name _;
+    # Con WEB_HTTP_REDIRECT=1, el HTTP va a HTTPS (salvo /health, que consultan las comprobaciones locales).
+    set \$redirigir_https "${WEB_HTTP_REDIRECT}";
+    if (\$scheme = https) { set \$redirigir_https 0; }
+    if (\$uri = /health) { set \$redirigir_https 0; }
+    if (\$redirigir_https = 1) { return 301 https://\$host:${WEB_TLS_PORT}\$request_uri; }
     root ${INSTALL_DIR}/frontend/dist;
     index index.html;
 
@@ -1032,7 +1090,7 @@ server {
 EOF
 ln -sf /etc/nginx/sites-available/squidmanager /etc/nginx/sites-enabled/squidmanager
 nginx -t >/dev/null 2>&1 || fail "La configuracion de nginx no es valida."
-ok "nginx configurado en el puerto ${WEB_PORT}"
+ok "nginx configurado en el puerto ${WEB_PORT} (HTTPS en ${WEB_TLS_PORT})"
 
 # nginx necesita atravesar el directorio para servir los estaticos.
 chmod 755 "$INSTALL_DIR" "$INSTALL_DIR/frontend"
@@ -1137,7 +1195,7 @@ if [ "${ES_ACTUALIZACION:-0}" = "1" ]; then
     fi
     echo "================================================"
     echo
-    echo "  Panel:    http://${IP:-127.0.0.1}:${WEB_PORT}"
+    echo "  Panel:    https://${IP:-127.0.0.1}:${WEB_TLS_PORT}  (o http://${IP:-127.0.0.1}:${WEB_PORT})"
     echo "  Tu configuracion (usuarios, ACLs, reglas, contraseñas) se conservo"
     echo "  tal cual. La clave de 'admin' sigue siendo la que ya tenias -la"
     echo "  linea de abajo es solo el valor por defecto para una instalacion"
@@ -1155,7 +1213,7 @@ else
     fi
     echo "================================================"
     echo
-    echo "  Panel:    http://${IP:-127.0.0.1}:${WEB_PORT}"
+    echo "  Panel:    https://${IP:-127.0.0.1}:${WEB_TLS_PORT}  (o http://${IP:-127.0.0.1}:${WEB_PORT})"
     echo "  Proxy:    ${IP:-127.0.0.1}:${PROXY_PORT}"
     echo "  Usuario:  admin"
     echo "  Clave:    ${ADMIN_INITIAL_PASSWORD}"

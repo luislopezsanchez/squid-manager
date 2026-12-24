@@ -48,11 +48,18 @@ echo "Esto REEMPLAZA todo lo que haya ahora en esa base. Ctrl+C en los"
 echo "próximos 5 segundos para cancelar."
 sleep 5
 
+# Auditoría 2026-12-24 (DAT-4): un volcado truncado o con errores no debe dejar la base a medias. Se comprueba el
+# archivo entero antes de tocar nada, y psql lo aplica en UNA transacción que se deshace al primer error. El backend
+# se para mientras tanto (que no escriba sobre una base a medio restaurar) y se vuelve a arrancar al final, haya ido
+# bien o no.
+gunzip -t "$ARCHIVO" || { echo "ERROR: '$ARCHIVO' está dañado o incompleto; no se toca la base." >&2; exit 1; }
 if [ "$DEPLOY_MODE" = "native" ]; then
-    gunzip -c "$ARCHIVO" | sudo -u postgres psql -d "$DB_NAME"
+    systemctl stop squidmanager
+    trap 'systemctl start squidmanager' EXIT
+    gunzip -c "$ARCHIVO" | sudo -u postgres psql -q -v ON_ERROR_STOP=1 --single-transaction -d "$DB_NAME" >/dev/null
 else
-    gunzip -c "$ARCHIVO" | docker exec -i squidmgr-db psql -U "$DB_USER" -d "$DB_NAME"
+    docker stop squidmgr-backend >/dev/null
+    trap 'docker start squidmgr-backend >/dev/null' EXIT
+    gunzip -c "$ARCHIVO" | docker exec -i squidmgr-db psql -q -v ON_ERROR_STOP=1 --single-transaction -U "$DB_USER" -d "$DB_NAME" >/dev/null
 fi
-
-echo "Restauración terminada. Si el backend ya estaba corriendo, reinícialo"
-echo "para que vuelva a leer la configuración desde la base restaurada."
+echo "Restauración terminada; el backend vuelve a arrancar con la base restaurada."

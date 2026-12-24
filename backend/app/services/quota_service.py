@@ -25,6 +25,8 @@ import threading
 import time
 from datetime import datetime, timedelta
 
+from sqlalchemy import func
+
 from app.database import SessionLocal
 from app.models.navigation_quota import NavigationQuota
 from app.models.group_quota import GroupQuota
@@ -500,21 +502,24 @@ def _procesar_cuota_grupo(db, quota: GroupQuota, ahora: datetime) -> None:
 def _acumular_consumo(db, lines: list[str]) -> None:
     if not lines:
         return
+    # Sin distinguir mayúsculas, como la sincronización LDAP: Squid registra el nombre tal como se escribió al
+    # autenticarse, y «Ana» no puede escapar a la cuota de «ana» (auditoría 2026-12-24, DAT-5).
     consumo: dict[str, int] = {}
     for linea in lines:
         entrada = parse_line(linea)
         if entrada and entrada.get("user") and entrada.get("bytes"):
-            consumo[entrada["user"]] = consumo.get(entrada["user"], 0) + entrada["bytes"]
+            u = entrada["user"].lower()
+            consumo[u] = consumo.get(u, 0) + entrada["bytes"]
     if not consumo:
         return
 
     cuotas = (
         db.query(NavigationQuota)
-        .filter(NavigationQuota.username.in_(consumo.keys()))
+        .filter(func.lower(NavigationQuota.username).in_(consumo.keys()))
         .all()
     )
     for quota in cuotas:
-        quota.quota_bytes_used = (quota.quota_bytes_used or 0) + consumo[quota.username]
+        quota.quota_bytes_used = (quota.quota_bytes_used or 0) + consumo[quota.username.lower()]
 
     # Cuotas de grupo (pool compartido): solo grupos LOCALES con una cuota
     # configurada -para cada miembro con tráfico nuevo, a qué grupo(s) con
@@ -523,7 +528,7 @@ def _acumular_consumo(db, lines: list[str]) -> None:
     if cuotas_por_grupo:
         for username, group_name in _grupos_con_cuota_de(db, list(cuotas_por_grupo.keys()), list(consumo.keys())):
             gq = cuotas_por_grupo[group_name]
-            gq.quota_bytes_used = (gq.quota_bytes_used or 0) + consumo[username]
+            gq.quota_bytes_used = (gq.quota_bytes_used or 0) + consumo[username.lower()]
 
     db.commit()
 
@@ -536,7 +541,7 @@ def _grupos_con_cuota_de(db, grupos_con_cuota: list[str], usernames: list[str]) 
     return (
         db.query(UserGroupMember.username, UserGroup.name)
         .join(UserGroup, UserGroup.id == UserGroupMember.group_id)
-        .filter(UserGroup.name.in_(grupos_con_cuota), UserGroupMember.username.in_(usernames))
+        .filter(UserGroup.name.in_(grupos_con_cuota), func.lower(UserGroupMember.username).in_(usernames))
         .all()
     )
 

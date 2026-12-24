@@ -447,6 +447,9 @@ visible_hostname {{ settings.get('visible_hostname', 'squidmanager') }}
 # Idioma de las páginas de error. Squid no hace fallback de es-ES a es, así que
 # se fija explícitamente en lugar de negociarlo con el navegador.
 error_default_language {{ settings.get('error_language', 'es') }}
+# Las paginas de error no incrustan los datos de la peticion (cabeceras incluidas, con las credenciales del
+# proxy) en el enlace de correo: mitigacion de CVE-2025-62168 en Squid < 7.2 (auditoria 2026-12-24, SUP-2).
+email_err_data off
 {% if cache_mgr_email %}
 # Correo que Squid ofrece en %w en sus páginas de error -acá, el link
 # "Contactá a tu administrador" de la página de bloqueo personalizada

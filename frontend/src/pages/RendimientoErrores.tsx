@@ -1,3 +1,4 @@
+import { siVisible } from '../utils/visible'
 import { useEffect, useState } from 'react'
 import { traducir } from '../i18n'
 import { api } from '../api/client'
@@ -118,7 +119,7 @@ export default function RendimientoErrores() {
   useEffect(() => {
     setLoading(true)
     cargar()
-    const interval = setInterval(cargar, 30000)
+    const interval = setInterval(siVisible(cargar), 30000)
     return () => clearInterval(interval)
   }, [ventana])
 

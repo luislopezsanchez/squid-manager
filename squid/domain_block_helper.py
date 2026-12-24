@@ -105,7 +105,10 @@ def domain_blocked(category: str, dominio: str, _reintento: bool = False) -> boo
         # Si el índice no existe todavía o está corrupto, no se puede saber
         # si el dominio está bloqueado: se deja pasar (ERR = no coincide),
         # nunca se bloquea todo el tráfico por un problema de este helper.
-        # El error queda en el log para que se note -no en silencio-.
+        # Decisión documentada (auditoría 2026-12-24, DAT-6): fallar en abierto,
+        # y avisar. El error va al cache.log de Squid, donde lo detecta el
+        # backend (anomaly_service) y lo notifica como «Listas de bloqueo sin
+        # aplicar». No cambiar el texto del mensaje sin cambiar _ERROR_LISTAS.
         log_error(f"error consultando el índice para '{category}': {e}")
         global _conn
         _conn = None  # por si la conexión quedó en mal estado

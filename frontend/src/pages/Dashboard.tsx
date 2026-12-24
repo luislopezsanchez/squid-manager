@@ -1,3 +1,4 @@
+import { siVisible } from '../utils/visible'
 import { traducir } from '../i18n'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -456,7 +457,7 @@ export default function Dashboard() {
   useEffect(() => {
     loadData()
     if (autoRefresh) {
-      intervalRef.current = setInterval(loadData, 5000)
+      intervalRef.current = setInterval(siVisible(loadData), 5000)
     }
     return () => { if (intervalRef.current) clearInterval(intervalRef.current) }
     // domainSort entra a propósito: igual que top_users ya hace con su
@@ -482,7 +483,7 @@ export default function Dashboard() {
       }).finally(() => { if (!cancelado) setVolumenLoading(false) })
     }
     cargar()
-    const interval = setInterval(cargar, 60000)
+    const interval = setInterval(siVisible(cargar), 60000)
     return () => { cancelado = true; clearInterval(interval) }
   }, [rangoTrafico])
 

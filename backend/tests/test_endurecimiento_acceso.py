@@ -1,3 +1,4 @@
+import asyncio
 """Contraseñas largas, retraso creciente y aviso ante intentos fallidos de inicio de sesión (auditoría 05-008 / 05-009)."""
 
 import time
@@ -12,6 +13,17 @@ from app.routes import auth as rutas_auth
 from app.schemas.proxy_user import ProxyUserCreate, ProxyUserUpdate
 from app.services import user_import_service as imp
 from app.services.auth_service import validar_largo_bcrypt
+
+
+async def _sin_esperar(_s):
+    return None
+
+
+def _anotar(lista):
+    async def esperar(s):
+        lista.append(s)
+    return esperar
+
 
 
 @pytest.fixture(autouse=True)
@@ -78,12 +90,12 @@ def _fallar(monkeypatch, usuario="admin"):
     esperas, avisos = [], []
     monkeypatch.setattr(rutas_auth, "authenticate_admin", lambda *a: None)
     monkeypatch.setattr(rutas_auth.modules_service, "is_enabled", lambda *a, **k: False)
-    monkeypatch.setattr(rutas_auth.time, "sleep", esperas.append)
+    monkeypatch.setattr(rutas_auth, "_esperar", _anotar(esperas))
     monkeypatch.setattr(rutas_auth, "queue_notification", lambda bt, db, ev, asunto, msg: avisos.append((ev, asunto, msg)))
     peticion = N(client=N(host="203.0.113.9"), headers={})
     form = N(username=usuario, password="mala")
     with pytest.raises(HTTPException) as exc:
-        rutas_auth.login(request=peticion, background_tasks=BackgroundTasks(), form_data=form, db=_DBFalsa())
+        asyncio.run(rutas_auth.login(request=peticion, background_tasks=BackgroundTasks(), form_data=form, db=_DBFalsa()))
     return exc.value.status_code, esperas, avisos
 
 
@@ -113,7 +125,7 @@ def test_una_contrasena_correcta_sigue_sin_esperar(monkeypatch):
     admin = N(id=1, username="admin", role="superadmin", must_change_password=False, last_login=None)
     esperas = []
     monkeypatch.setattr(rutas_auth, "authenticate_admin", lambda *a: admin)
-    monkeypatch.setattr(rutas_auth.time, "sleep", esperas.append)
-    out = rutas_auth.login(request=N(client=N(host="1.1.1.1"), headers={}), background_tasks=BackgroundTasks(),
-                           form_data=N(username="admin", password="ok"), db=_DBFalsa())
+    monkeypatch.setattr(rutas_auth, "_esperar", _anotar(esperas))
+    out = asyncio.run(rutas_auth.login(request=N(client=N(host="1.1.1.1"), headers={}), background_tasks=BackgroundTasks(),
+                                       form_data=N(username="admin", password="ok"), db=_DBFalsa()))
     assert "access_token" in out and esperas == []

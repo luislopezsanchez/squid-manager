@@ -1,3 +1,4 @@
+import { siVisible } from '../utils/visible'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { traducir } from '../i18n'
@@ -37,7 +38,7 @@ export default function Tendencias() {
   useEffect(() => {
     cargar()
     if (!valorActivo) return
-    const interval = setInterval(cargar, 30000)
+    const interval = setInterval(siVisible(cargar), 30000)
     return () => clearInterval(interval)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valorActivo, tipo, ventana])

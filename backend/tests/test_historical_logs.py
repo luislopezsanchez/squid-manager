@@ -105,7 +105,7 @@ def test_entries_pagina_con_offset_y_limit(mes_de_prueba):
 def test_entries_mes_inexistente_no_falla(tmp_path, monkeypatch):
     monkeypatch.setattr(hls, "HISTORICAL_DIR", tmp_path)
     resultado = hls.get_historical_entries(2020, 1)
-    assert resultado == {"entries": [], "total_matched": 0, "has_more": False}
+    assert resultado == {"entries": [], "total_matched": 0, "has_more": False, "total_exacto": True}
 
 
 def test_iter_historical_lines_respeta_filtros(mes_de_prueba):
@@ -176,3 +176,26 @@ def test_no_importa_nada_de_log_service_mas_alla_de_parse_line():
     fuente = Path(hls.__file__).read_text(encoding="utf-8")
     assert "ACCESS_LOG_PATH" not in fuente
     assert "_CACHE_TTL" not in fuente
+
+
+def test_pagina_no_recorre_el_mes_entero_para_el_total(tmp_path, monkeypatch):
+    """Auditoría 2026-12-24, REN-3: con la página llena se cuenta como mucho unas páginas más."""
+    import gzip
+    monkeypatch.setattr(hls, "HISTORICAL_DIR", tmp_path)
+    mes = tmp_path / "2026" / "04"
+    mes.mkdir(parents=True)
+    lineas = [f"{1775000000 + i}.000 5 10.0.0.1 TCP_MISS/200 100 GET http://a.com/{i} ana HIER_DIRECT/1.2.3.4 text/html\n"
+              for i in range(5000)]
+    with gzip.open(mes / "access-202604.log.gz", "wt") as f:
+        f.writelines(lineas)
+    leidas = {"n": 0}
+    parse = hls.parse_line
+    monkeypatch.setattr(hls, "parse_line", lambda l: (leidas.__setitem__("n", leidas["n"] + 1), parse(l))[1])
+
+    r = hls.get_historical_entries(2026, 4, limit=10, offset=20)
+    assert len(r["entries"]) == 10 and r["has_more"]
+    assert r["total_exacto"] is False and r["total_matched"] == 20 + 10 * (hls._PAGINAS_DE_MAS + 1)
+    assert leidas["n"] == r["total_matched"]
+
+    r = hls.get_historical_entries(2026, 4, limit=10, user="nadie")
+    assert r["total_exacto"] is True and r["total_matched"] == 0

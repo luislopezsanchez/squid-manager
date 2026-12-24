@@ -1,3 +1,4 @@
+import { siVisible } from '../utils/visible'
 import { useEffect, useState } from 'react'
 import { traducir } from '../i18n'
 import { api } from '../api/client'
@@ -110,7 +111,7 @@ export default function CacheStats() {
     // El Cache Manager de Squid cambia todo el tiempo -igual que el
     // dashboard, un refresco periodico sin que el admin tenga que recargar
     // la pagina a mano.
-    const interval = setInterval(cargar, 10000)
+    const interval = setInterval(siVisible(cargar), 10000)
     return () => clearInterval(interval)
   }, [])
 

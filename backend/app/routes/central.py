@@ -11,13 +11,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
+from app.utils.secretos import MENSAJE, falta_reescribir
 from app.database import get_db
 from app.models.admin import Admin
 from app.models.audit_log import AuditLog
 from app.models.monitored_node import MonitoredNode
 from app.models.central_config import CentralMonitorConfig
 from app.models.squid_settings import SquidSetting
-from app.services.auth_service import get_current_admin, require_writer
+from app.services.auth_service import get_current_admin, require_writer, require_superadmin
 from app.services.central_monitor_service import (
     probar_nodo, sincronizar_configuracion,
     consultar_arbol_de_todos, consultar_detalle_nodo, consultar_detalle_relay,
@@ -174,7 +175,7 @@ def get_config(
 def update_config(
     data: CentralConfigIn,
     db: Session = Depends(get_db),
-    current_admin: Admin = Depends(require_writer),
+    current_admin: Admin = Depends(require_superadmin),
 ):
     config = _obtener_o_crear_config(db)
     config.enabled = data.enabled
@@ -208,7 +209,7 @@ def list_nodes(
 def create_node(
     data: NodeCreate,
     db: Session = Depends(get_db),
-    current_admin: Admin = Depends(require_writer),
+    current_admin: Admin = Depends(require_superadmin),
 ):
     _requerir_habilitado(db)
     tipo = _validar_tipo(data.tipo)
@@ -241,7 +242,7 @@ def update_node(
     node_id: int,
     data: NodeUpdate,
     db: Session = Depends(get_db),
-    current_admin: Admin = Depends(require_writer),
+    current_admin: Admin = Depends(require_superadmin),
 ):
     _requerir_habilitado(db)
     node = db.query(MonitoredNode).filter(MonitoredNode.id == node_id).first()
@@ -257,6 +258,11 @@ def update_node(
             # SquidManager anterior, no se queda una credencial vieja sin uso.
             node.username = None
             node.password = None
+    clave_nueva = data.password is not None and data.password != _MASCARA
+    if falta_reescribir(bool(node.password), clave_nueva, (node.url, node.username),
+                        (data.url if data.url is not None else node.url,
+                         data.username.strip() if data.username is not None else node.username)):
+        raise HTTPException(400, detail=MENSAJE.format(que="la contraseña del nodo"))
     if data.url is not None:
         node.url = _validar_url(data.url)
     if data.username is not None:
@@ -282,7 +288,7 @@ def update_node(
 def delete_node(
     node_id: int,
     db: Session = Depends(get_db),
-    current_admin: Admin = Depends(require_writer),
+    current_admin: Admin = Depends(require_superadmin),
 ):
     _requerir_habilitado(db)
     node = db.query(MonitoredNode).filter(MonitoredNode.id == node_id).first()
@@ -301,7 +307,7 @@ def delete_node(
 def test_node(
     data: NodeTest,
     db: Session = Depends(get_db),
-    _: Admin = Depends(require_writer),
+    _: Admin = Depends(require_superadmin),
 ):
     """Prueba login + dashboard contra un nodo sin necesidad de guardarlo
     antes -mismo patrón que POST /api/ldap/test. También chequea si ese

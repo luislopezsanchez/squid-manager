@@ -9,6 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
+from app.utils.secretos import MENSAJE, falta_reescribir
 from app.database import get_db
 from app.i18n import idioma_de_cabecera
 from app.models.admin import Admin
@@ -16,7 +17,7 @@ from app.models.audit_log import AuditLog
 from app.models.ai_config import AiConfig
 from app.models.doc_chunk import DocChunk
 from app.services import ai_providers
-from app.services.auth_service import get_current_admin, require_writer
+from app.services.auth_service import get_current_admin, require_writer, require_superadmin
 from app.services.ai_service import (
     AiServiceError,
     listar_modelos,
@@ -116,7 +117,7 @@ def get_config(
 def update_config(
     data: AiConfigIn,
     db: Session = Depends(get_db),
-    current_admin: Admin = Depends(require_writer),
+    current_admin: Admin = Depends(require_superadmin),
 ):
     if data.provider not in _PROVEEDORES_VALIDOS:
         raise HTTPException(400, detail=f"provider debe ser uno de: {', '.join(_PROVEEDORES_VALIDOS)}")
@@ -125,6 +126,9 @@ def update_config(
     url_base = _validar_url_base(data.provider, data.base_url)
     config = _obtener_o_crear(db)
     api_key_cambio = bool(data.api_key and data.api_key != "***")
+    if data.api_key == "***" and falta_reescribir(bool(config.api_key), api_key_cambio, (config.provider, config.base_url),
+                                                  (data.provider, url_base)):
+        raise HTTPException(400, detail=MENSAJE.format(que="la API key"))
     embedding_key_cambio = bool(data.embedding_api_key and data.embedding_api_key != "***")
     config.enabled = data.enabled
     config.provider = data.provider
@@ -164,7 +168,7 @@ def update_config(
 @router.post("/probar-proveedor")
 async def probar_proveedor(
     data: ProbarProveedorIn,
-    _: Admin = Depends(require_writer),
+    _: Admin = Depends(require_superadmin),
 ):
     """Prueba una API key contra el proveedor de chat elegido y devuelve los
 
@@ -189,7 +193,7 @@ async def probar_proveedor(
 @router.post("/probar-embeddings")
 async def probar_embeddings(
     data: ProbarEmbeddingsIn,
-    _: Admin = Depends(require_writer),
+    _: Admin = Depends(require_superadmin),
 ):
     """Prueba la key de Jina AI pidiendo un embedding mínimo, sin guardar nada."""
     if not data.api_key or data.api_key == "***":

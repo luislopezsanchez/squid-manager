@@ -23,7 +23,7 @@ from app.models.ldap_user import LdapUser
 from app.models.monitored_node import MonitoredNode
 from app.models.user_group import UserGroup, UserGroupMember
 from app.models.audit_log import AuditLog
-from app.services.auth_service import require_writer
+from app.services.auth_service import require_writer, require_superadmin
 from app.services.config_state import mark_dirty
 from app.services.squid_names import (
     validate_name, validate_acl_type, validate_value, validate_acl_names,
@@ -200,7 +200,7 @@ def export_backup(
 async def restore_backup(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    admin: Admin = Depends(require_writer),
+    admin: Admin = Depends(require_superadmin),
 ):
     """Restaurar configuración desde un archivo JSON de backup de SquidManager (formato heredado, OBSOLETO: se mantiene para
     poder restaurar copias antiguas; las nuevas deben hacerse con el formato v2 `/export-v2` y `/restore-v2`)."""
@@ -519,7 +519,7 @@ class ExportRequest(BaseModel):
 def export_backup_v2(
     data: ExportRequest,
     db: Session = Depends(get_db),
-    admin: Admin = Depends(require_writer),
+    admin: Admin = Depends(require_superadmin),
 ):
     """Crea un backup `.smbackup` completo de la configuración. Con `contrasena`
     incluye también las credenciales (cifradas); sin ella, ningún secreto."""
@@ -546,7 +546,7 @@ async def restore_backup_v2(
     simular: bool = Form(True),
     aplicar: bool = Form(False),
     db: Session = Depends(get_db),
-    admin: Admin = Depends(require_writer),
+    admin: Admin = Depends(require_superadmin),
 ):
     """Restaura un `.smbackup`. `simular=true` (por defecto) valida todo y devuelve
     el informe de lo que pasaría SIN tocar nada; con `simular=false` lo aplica,
@@ -603,8 +603,18 @@ def _despues_de_restaurar(db: Session, admin: Admin, aplicar: bool, salida: dict
     if aplicar:
         resultado = apply_squid_config(db)
         salida["aplicado"] = {"status": resultado.get("status"), "message": resultado.get("message")}
-    salida.setdefault("avisos", []).append(
-        "La configuración restaurada" + (" ya se aplicó a Squid." if aplicar else " está pendiente: pulsa «Aplicar cambios» para activarla."))
+        if resultado.get("status") != "ok":
+            # Los datos sí quedaron restaurados, pero Squid sigue con la configuración anterior: no es un éxito
+            # (auditoría 2026-12-24, FUN-1).
+            salida["status"] = "parcial"
+            salida.setdefault("avisos", []).append(
+                f"Los datos se restauraron, pero aplicarlos a Squid falló: {resultado.get('message')}. "
+                "Corrige el problema y pulsa «Aplicar cambios».")
+        else:
+            salida.setdefault("avisos", []).append("La configuración restaurada ya se aplicó a Squid.")
+    else:
+        salida.setdefault("avisos", []).append(
+            "La configuración restaurada está pendiente: pulsa «Aplicar cambios» para activarla.")
     try:
         purge_credentials()
     except Exception:
@@ -762,7 +772,7 @@ async def analyze_squid_conf(
     files: list[UploadFile] = File(...),
     principal: str | None = Form(None),
     db: Session = Depends(get_db),
-    admin: Admin = Depends(require_writer),
+    admin: Admin = Depends(require_superadmin),
 ):
     """Analiza un Squid tradicional SIN escribir nada en la base de datos.
 
@@ -878,7 +888,7 @@ def apply_squid_import(
     importar_usuarios: bool = Form(True),
     importar_dns: bool = Form(True),
     db: Session = Depends(get_db),
-    admin: Admin = Depends(require_writer),
+    admin: Admin = Depends(require_superadmin),
 ):
     """Aplica un análisis previo (por su token de /analyze-squid-conf).
 

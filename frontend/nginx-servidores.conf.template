@@ -1,0 +1,39 @@
+# Servidores del panel (auditoria 2026-12-24, DEP-4). La imagen oficial de nginx sustituye ${WEB_TLS_PORT} y
+# ${WEB_HTTP_REDIRECT} al arrancar; el resto de variables ($host, $uri...) son de nginx y no se tocan.
+# HSTS solo con PANEL_HSTS=1 y certificado de confianza (ver nginx.conf).
+map "${PANEL_HSTS}:$scheme" $hsts {
+    "1:https" "max-age=31536000";
+    default   "";
+}
+
+# Con WEB_HTTP_REDIRECT=1 todo el HTTP se redirige a HTTPS, salvo /health y lo que pide el propio contenedor (el
+# healthcheck): los clientes de fuera nunca llegan desde 127.0.0.1.
+map "$remote_addr:${WEB_HTTP_REDIRECT}:$uri" $redirigir_https {
+    "~^127\.0\.0\.1:" 0;
+    "~:1:/health$"    0;
+    "~:1:"           1;
+    default          0;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name _;
+    if ($redirigir_https) {
+        return 301 https://$host:${WEB_TLS_PORT}$request_uri;
+    }
+    include /etc/nginx/panel.conf;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name _;
+    # Certificado propio en /etc/nginx/tls (volumen); si no hay, 10-panel-tls.sh crea uno autofirmado.
+    ssl_certificate     /etc/nginx/tls/panel.crt;
+    ssl_certificate_key /etc/nginx/tls/panel.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:panel_tls:5m;
+    include /etc/nginx/panel.conf;
+}

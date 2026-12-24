@@ -1,3 +1,4 @@
+import { siVisible } from '../utils/visible'
 import { traducir } from '../i18n'
 import { useState, useEffect, useCallback } from 'react'
 import { IconChevronLeft, IconChevronRight, IconDownload, IconSpinner, IconStop } from '../components/Icons'
@@ -118,7 +119,7 @@ export default function LogsViewer() {
 
   useEffect(() => {
     if (!autoRefresh) return
-    const id = setInterval(() => { loadLogs() }, 5000)
+    const id = setInterval(siVisible(() => { loadLogs() }), 5000)
     return () => clearInterval(id)
   }, [autoRefresh, loadLogs])
 

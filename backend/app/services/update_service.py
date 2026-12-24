@@ -174,6 +174,15 @@ def _estado_por_defecto() -> dict:
             "requested_by": None,
             "requested_at": None,
         },
+        # Cambio del puerto publicado del proxy: lo pide el backend y lo aplica el servicio de actualizacion,
+        # que es quien puede recrear contenedores (auditoria 2026-12-24, DEP-3).
+        "proxy_port": {
+            "port": None,
+            "status": None,  # None | "pending" | "ok" | "error"
+            "requested_at": None,
+            "finished_at": None,
+            "message": None,
+        },
         "apply": {
             "status": None,  # None | "running" | "ok" | "error"
             "started_at": None,
@@ -478,3 +487,23 @@ def start_update_checker():
     """
     thread = threading.Thread(target=_checker_loop, name="update-checker", daemon=True)
     thread.start()
+
+
+def solicitar_puerto_proxy(puerto: str, forzar: bool) -> tuple[bool, str]:
+    """Deja pedido al servicio de actualizacion que el proxy se publique en `puerto` (DEP-3).
+
+    Sin `forzar` (cada «Aplicar cambios») no se repite una peticion ya hecha para ese puerto; con `forzar`
+    (el puerto publicado no coincide) se vuelve a pedir salvo que ya haya una pendiente.
+    """
+    puerto = str(puerto).strip()
+    if not puerto.isdigit() or not 1 <= int(puerto) <= 65535:
+        return False, f"Puerto no valido: {puerto!r}"
+    estado = leer_estado()
+    actual = estado["proxy_port"]
+    if actual.get("port") == puerto and (actual.get("status") == "pending" or (actual.get("status") == "ok" and not forzar)):
+        return True, f"Puerto {puerto}: pendiente, lo aplica el servicio de actualizacion en unos segundos"
+    estado["proxy_port"] = {"port": puerto, "status": "pending", "requested_at": _iso(utcnow()),
+                            "finished_at": None, "message": None}
+    _escribir_estado(estado)
+    return True, (f"Puerto {puerto}: el servicio de actualizacion recrea el contenedor de Squid en unos segundos "
+                  "(si no cambia, revisa: docker logs squidmgr-updater)")

@@ -157,7 +157,8 @@ function Restaurar({ showToast }: { showToast: (m: string, t?: 'success' | 'erro
     try {
       const r = await api.restoreBackupV2(archivo, clave, modo, false, aplicar)
       notificarCambioPendiente()
-      showToast(traducir("Backup restaurado"), 'success')
+      if (r.status === 'parcial') showToast(traducir("Backup restaurado, pero no se pudo aplicar a Squid"), 'warning')
+      else showToast(traducir("Backup restaurado"), 'success')
       setInforme({ ...r, hecho: true })
     } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
   }
@@ -243,7 +244,9 @@ function Restaurar({ showToast }: { showToast: (m: string, t?: 'success' | 'erro
             <details className="mt-2 text-[12.5px]"><summary className="cursor-pointer text-ink-3">{traducir("Usuarios sin contraseña")} ({informe.usuarios_sin_contrasena.length})</summary>
               <p className="mt-1 font-mono text-ink-3 break-words">{informe.usuarios_sin_contrasena.join(', ')}</p></details>
           )}
-          {informe.aplicado && <p className="mt-3 text-sm flex items-center gap-2"><IconCheck className="w-4 h-4 text-ok" />{informe.aplicado.message}</p>}
+          {informe.aplicado && <p className="mt-3 text-sm flex items-center gap-2">{informe.aplicado.status === 'ok'
+            ? <IconCheck className="w-4 h-4 text-ok" />
+            : <IconAlert className="w-4 h-4 text-warn" />}{informe.aplicado.message}</p>}
           {!informe.hecho && (
             <div className="mt-4 flex flex-wrap items-center gap-4">
               <label className="flex items-center gap-2 text-sm text-ink-2 cursor-pointer">

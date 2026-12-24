@@ -43,7 +43,7 @@ ldap3==2.9.1
 # arriba) esa cota ya no aplica, y ldap3 solo pide ">=0.4.6" -sin tope
 # superior- asi que 0.6.4 es instalable sin conflictos (auditoria
 # 2026-09-09, hallazgo 06-001, recomendacion 2, ahora si aplicable).
-pyasn1==0.6.4
+pyasn1==0.6.5
 pgvector==0.5.0
 # Genera el PDF de "Actividad de red" (app/services/pdf_report_service.py).
 # Puro Python, sin dependencias de sistema (Cairo/Pango/GTK) -a diferencia

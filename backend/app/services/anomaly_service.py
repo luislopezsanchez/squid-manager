@@ -50,6 +50,9 @@ _UMBRAL_PICO_TRAFICO = 3.0     # veces el promedio de baldes anteriores
 _MIN_BALDES_BASELINE = 3       # baldes de historial antes de evaluar el pico
 
 _COOLDOWN_SECONDS = 3600  # no repetir la misma alerta antes de una hora
+_CACHE_LOG = "/var/log/squid/cache.log"
+_ERROR_LISTAS = "squidmanager_domain_helper: error consultando"
+_pos_cache_log: dict = {"offset": None}
 
 # Historial de bytes transferidos por balde de _POLL_SECONDS, para comparar
 # el balde actual contra "lo habitual" en vez de un umbral fijo -~1h de
@@ -127,6 +130,41 @@ def _detectar_pico_trafico(entries: list[dict], historial: list[float]) -> tuple
     )], total_bytes
 
 
+def _detectar_fallo_listas() -> list[tuple[str, str, str]]:
+    """Errores nuevos del ayudante de listas de bloqueo en el cache.log de Squid. Ante un índice roto el ayudante deja
+    pasar el tráfico a propósito (fallar en abierto: no corta la navegación de todo el mundo por un problema suyo), así
+    que hay que avisar de que esas listas no se están aplicando (auditoría 2026-12-24, DAT-6)."""
+    import os
+
+    from app.services.rollup_service import _leer_lineas_desde
+
+    try:
+        tam = os.path.getsize(_CACHE_LOG)
+    except OSError:
+        return []
+    offset = _pos_cache_log["offset"]
+    if offset is None or tam < offset:
+        # Primera pasada: solo cuenta lo que pase desde ahora. Archivo rotado: desde el principio.
+        _pos_cache_log["offset"] = tam if offset is None else 0
+        if offset is None:
+            return []
+    n = 0
+    while True:
+        lineas, nuevo = _leer_lineas_desde(_CACHE_LOG, _pos_cache_log["offset"])
+        if nuevo == _pos_cache_log["offset"]:
+            break
+        _pos_cache_log["offset"] = nuevo
+        n += sum(_ERROR_LISTAS in x for x in lineas)
+    if not n:
+        return []
+    return [(
+        "listas:indice",
+        "Listas de bloqueo sin aplicar",
+        f"El ayudante de las listas de bloqueo no pudo consultar su índice ({n} errores): mientras tanto esas listas "
+        f"NO bloquean nada. Revisa {_CACHE_LOG} y vuelve a guardar o actualizar la lista para reconstruir el índice.",
+    )]
+
+
 def _aplicar_cooldown(
     alertas: list[tuple[str, str, str]], ahora: float, estado: dict[str, float],
 ) -> list[tuple[str, str, str]]:
@@ -160,7 +198,7 @@ def _tick() -> None:
     umbral = _umbral_bloqueos()
     alertas = _detectar_fuerza_bruta(entries) + _detectar_bloqueos_en_racha(entries, umbral)
     pico, total_bytes = _detectar_pico_trafico(entries, list(_historial_bytes))
-    alertas += pico
+    alertas += pico + _detectar_fallo_listas()
     _historial_bytes.append(total_bytes)
 
     pendientes = _aplicar_cooldown(alertas, ahora, _ultima_alerta)

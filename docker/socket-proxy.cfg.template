@@ -1,0 +1,45 @@
+# Proxy del socket de Docker para el backend (auditoria 2026-12-24, DEP-3).
+#
+# Reemplaza las reglas genericas de tecnativa/docker-socket-proxy (CONTAINERS=1 + POST=1 permitia crear un
+# contenedor privilegiado con / montado). El backend solo puede, y solo sobre el contenedor de Squid y por su
+# NOMBRE ($SQUID_CONTAINER): inspeccionarlo, ejecutar comandos dentro (squid -k parse/reconfigure, lectura de
+# contadores) y reiniciarlo. Crear o recrear contenedores lo hace el servicio de actualizacion, fuera del backend.
+global
+    log stdout format raw daemon "${LOG_LEVEL}"
+    pidfile /run/haproxy.pid
+    maxconn 4000
+    server-state-file /var/lib/haproxy/server-state
+
+defaults
+    mode http
+    log global
+    option httplog
+    option dontlognull
+    option http-server-close
+    timeout http-request 10s
+    timeout queue 1m
+    timeout connect 10s
+    timeout client 10m
+    timeout server 10m
+    timeout http-keep-alive 10s
+    maxconn 3000
+    load-server-state-from-file global
+    errorfile 403 /usr/local/etc/haproxy/errors/403.http
+
+backend dockerbackend
+    server dockersocket $SOCKET_PATH
+
+frontend dockerfrontend
+    bind ${BIND_CONFIG}
+    acl ver path,url_dec -m reg -i ^(/v[0-9.]+)?/(_ping|version)$
+    acl squid_leer path,url_dec -m reg -i ^(/v[0-9.]+)?/containers/"${SQUID_CONTAINER}"/json$
+    acl squid_accion path,url_dec -m reg -i ^(/v[0-9.]+)?/containers/"${SQUID_CONTAINER}"/(exec|restart|start|stop)$
+    acl exec_id path,url_dec -m reg -i ^(/v[0-9.]+)?/exec/[0-9a-f]{64}/(start|json)$
+    http-request allow if METH_GET ver
+    http-request allow if METH_HEAD ver
+    http-request allow if METH_GET squid_leer
+    http-request allow if METH_POST squid_accion
+    http-request allow if METH_POST exec_id
+    http-request allow if METH_GET exec_id
+    http-request deny
+    default_backend dockerbackend
