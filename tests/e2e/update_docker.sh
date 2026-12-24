@@ -98,9 +98,11 @@ login() {
 for _ in $(seq 1 30); do curl -ksS -o /dev/null "https://127.0.0.1:${WEB_TLS_PORT}/health" 2>/dev/null && break; sleep 2; done
 read -r TOKEN CAMBIAR < <(login "$CLAVE_ADMIN") || true
 if [ -z "$TOKEN" ]; then
-    curl -ksv -X POST "$API/auth/login" -d username=admin --data-urlencode "password=$CLAVE_ADMIN" 2>&1 | grep -vi 'password' | tail -25
+    set +e +o pipefail
     docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}'
-    docker logs --tail 30 squidmgr-frontend 2>&1; docker logs --tail 30 squidmgr-backend 2>&1
+    grep -E '^WEB' .env
+    docker logs --tail 40 squidmgr-frontend 2>&1
+    curl -ksv -X POST "$API/auth/login" -d username=admin --data-urlencode "password=$CLAVE_ADMIN" 2>&1 | grep -vi 'password' | tail -15
     fallar "no se pudo iniciar sesion"
 fi
 if [ "$CAMBIAR" = "True" ]; then
