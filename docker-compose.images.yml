@@ -14,7 +14,7 @@ services:
     # con la extension pgvector ya integrada (la usa el asistente de IA para
     # buscar en la documentacion por significado). El :16-alpine oficial no
     # la trae compilada.
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
     container_name: squidmgr-db
     restart: unless-stopped
     environment:
@@ -79,7 +79,7 @@ services:
     # la API de Docker se permiten -un cambio de comportamiento aguas arriba
     # podria abrir o cerrar capacidades sin que nadie lo pida, y sin quedar
     # registrado en ningun commit (auditoria 2026-09-09, hallazgo 06-002).
-    image: tecnativa/docker-socket-proxy:0.3
+    image: tecnativa/docker-socket-proxy:0.3@sha256:9e4b9e7517a6b660f2cc903a19b257b1852d5b3344794e3ea334ff00ae677ac2
     container_name: squidmgr-docker-proxy
     restart: unless-stopped
     environment:

@@ -61,11 +61,14 @@ jobs:
         run: python -m pytest tests/ -q --cov=app --cov-report=term:skip-covered
         # La cobertura es informativa (sin umbral): sirve para ver la tendencia y dónde faltan pruebas.
 
-      - name: Auditoría de dependencias (informativo)
+      - name: Auditoría de dependencias
         working-directory: backend
+        # Bloqueante (auditoria 2026-12-24, SUP-3), sobre el lock completo con hashes. Avisos ignorados, con motivo:
+        # - CVE-2026-137940 (pillow, via reportlab): ImageMath con INT32_MIN / -1; el proyecto no usa ImageMath ni
+        #   abre imagenes de terceros, y no hay version corregida. Quitarlo en cuanto la haya.
         run: |
           pip install pip-audit
-          pip-audit -r requirements.txt || echo "::warning::pip-audit encontró CVEs — revisar antes de la próxima release"
+          pip-audit --no-deps --disable-pip -r requirements.lock --ignore-vuln CVE-2026-137940
 
   frontend:
     name: Frontend
@@ -75,7 +78,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
 
