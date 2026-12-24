@@ -63,8 +63,11 @@ LATIDO="$INSTALL_DIR/backend/.update_heartbeat"
 
 [ -f "$ESTADO" ] || exit 0  # nada corrio nunca una comprobacion: nada que hacer
 
-PY="$INSTALL_DIR/backend/.venv/bin/python3"
-[ -x "$PY" ] || PY="python3"
+# Interprete del sistema, propiedad de root: NUNCA el .venv del panel. Ese venv es del usuario de la aplicacion y
+# este script corre como root (temporizador y sudo): ejecutar su python3 le daria root a quien controle el panel
+# (auditoria 2026-12-24, DEP-1). Solo se usa la biblioteca estandar (json).
+PY="/usr/bin/python3"
+[ -x "$PY" ] || PY="$(command -v python3)"
 
 leer_campo() {
     # $1: ruta separada por puntos dentro del JSON (ej "apply.status")
