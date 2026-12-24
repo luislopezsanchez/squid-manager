@@ -94,3 +94,5 @@ tools/trafico_sim*
 /.updater_alive
 /.update.lock
 backend/.update_heartbeat
+# Commit previo a la ultima actualizacion (upgrade-*.sh), para volver atras
+.commit_anterior

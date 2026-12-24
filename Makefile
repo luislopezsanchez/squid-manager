@@ -32,14 +32,14 @@ status: ## Ver estado + uso de recursos
 	docker compose ps
 	docker stats --no-stream
 
-backup: ## Crear backup de la BD a ./backups/
-	@mkdir -p backups
-	docker exec squidmgr-db pg_dump -U squid squidmanager > backups/squidmanager_$$(date +%Y%m%d_%H%M%S).sql
-	@echo "Backup creado en backups/"
+# Auditoria 2026-12-24 (DAT-4): usuario y base salen del .env (via los scripts), la copia es privada (umask 077) y
+# la restauracion es atomica.
+backup: ## Crear backup de la BD a ./backups/ (comprimido, solo legible por su dueno)
+	./backup-database.sh
 
-restore: ## Restaurar backup de la BD (usage: make restore FILE=backups/xxx.sql)
-	@test -n "$(FILE)" || (echo "Especifica FILE=backups/archivo.sql"; exit 1)
-	docker exec -i squidmgr-db psql -U squid squidmanager < $(FILE)
+restore: ## Restaurar backup de la BD (usage: make restore FILE=backups/xxx.sql.gz)
+	@test -n "$(FILE)" || (echo "Especifica FILE=backups/archivo.sql.gz"; exit 1)
+	./restore-database.sh "$(FILE)"
 
 reset-password: ## Resetear la contraseña de un admin (usage: make reset-password [USER=admin])
 	./reset-admin-password.sh $(USER)

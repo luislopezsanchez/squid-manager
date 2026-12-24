@@ -126,7 +126,8 @@ echo "=== 1. Backup antes de actualizar ==="
 SCRIPT_BACKUP=/usr/local/lib/squidmanager/backup-database.sh
 [ -x "$SCRIPT_BACKUP" ] || SCRIPT_BACKUP="$PROJECT_DIR/backup-database.sh"
 if [ -x "$SCRIPT_BACKUP" ]; then
-    PROJECT_DIR="$PROJECT_DIR" "$SCRIPT_BACKUP" || echo "AVISO: el backup fallo; se continua igual, pero revisa el motivo antes de confiar en el upgrade."
+    # Sin copia no se actualiza (auditoria 2026-12-24, DAT-4): si la migracion falla no habria a donde volver.
+    PROJECT_DIR="$PROJECT_DIR" "$SCRIPT_BACKUP" || { echo "ERROR: el backup de la base fallo; no se actualiza. Revisa el motivo (espacio en disco, contenedor de la base) y vuelve a intentarlo." >&2; exit 1; }
 else
     echo "AVISO: no se encontro backup-database.sh; se continua sin backup previo."
 fi
@@ -188,8 +189,15 @@ if [ -n "${TARGET_COMMIT:-}" ]; then
     fi
     DESTINO="$TARGET_COMMIT"
 fi
+_ANTERIOR="$(g rev-parse HEAD)"
 g reset --hard --quiet "$DESTINO"
 echo "Codigo actualizado a $(git log --oneline -1)"
+if [ "$_ANTERIOR" != "$(g rev-parse HEAD)" ]; then
+    # Auditoria 2026-12-24 (DAT-4): para volver atras basta con el commit anterior (es antecesor de la rama) y la
+    # copia de la base que se acaba de hacer.
+    echo "$_ANTERIOR" > "$PROJECT_DIR/.commit_anterior"
+    echo "Version anterior: $_ANTERIOR. Para volver: TARGET_COMMIT=$_ANTERIOR bash upgrade-docker.sh, y restore-database.sh con la copia de backups/."
+fi
 
 # El `git reset --hard` de arriba acaba de sobrescribir ESTE MISMO archivo en
 # disco si el upgrade trae cambios en upgrade-docker.sh -exactamente lo que
