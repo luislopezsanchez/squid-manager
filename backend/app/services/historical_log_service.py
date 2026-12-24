@@ -157,6 +157,9 @@ def _gz_de(year: int, month: int) -> Path | None:
     return gz if gz.exists() else None
 
 
+_PAGINAS_DE_MAS = 10
+
+
 def get_historical_entries(
     year: int,
     month: int,
@@ -177,8 +180,11 @@ def get_historical_entries(
     """
     gz = _gz_de(year, month)
     if gz is None:
-        return {"entries": [], "total_matched": 0, "has_more": False}
+        return {"entries": [], "total_matched": 0, "has_more": False, "total_exacto": True}
 
+    # Con la página ya llena se sigue contando solo hasta unas cuantas páginas más: antes cada página descomprimía el
+    # mes entero solo para el total (auditoría 2026-12-24, REN-3). Si se corta, total_exacto=False ("más de N").
+    tope = offset + limit * (_PAGINAS_DE_MAS + 1)
     coincidencias = []
     total_matched = 0
     con_offset_aplicado = 0
@@ -196,13 +202,16 @@ def get_historical_entries(
                 continue
             if len(coincidencias) < limit:
                 coincidencias.append(entry)
-            # Se sigue contando total_matched incluso pasado el límite, para
-            # que el panel sepa cuántas hay en total y arme la paginación.
+            elif total_matched >= tope:
+                break
+        else:
+            tope = None
 
     return {
         "entries": coincidencias,
         "total_matched": total_matched,
         "has_more": offset + len(coincidencias) < total_matched,
+        "total_exacto": tope is None,
     }
 
 
