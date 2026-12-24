@@ -39,6 +39,8 @@ logger = logging.getLogger(__name__)
 SQUID_BINARIES = ("/usr/sbin/squid", "/usr/local/sbin/squid", "/usr/bin/squid")
 SYSTEMCTL_BINARIES = ("/usr/bin/systemctl", "/bin/systemctl")
 CONNTRACK_BINARIES = ("/usr/sbin/conntrack", "/usr/bin/conntrack")
+# Valida la IP y llama a conntrack como root (auditoria 2026-12-24, DEP-5; ver install-nativo.sh).
+DISCONNECT_SCRIPT = "/usr/local/lib/squidmanager/disconnect_client.sh"
 
 # Estados de socket en /proc/net/tcp: 0A es LISTEN.
 _TCP_LISTEN = "0A"
@@ -365,7 +367,7 @@ class NativeRuntime(ProxyRuntime):
         if not self.conntrack:
             return False, "No se encontro el comando 'conntrack' en el sistema. Instala el paquete conntrack."
         try:
-            result = self._run(_sudo_prefix() + [self.conntrack, "-D", "-s", ip], timeout=15)
+            result = self._run(_sudo_prefix() + [DISCONNECT_SCRIPT, ip], timeout=15)
         except Exception as e:
             logger.error(f"Error terminando la conexion de {ip}: {e}")
             return False, f"Error: {e}"

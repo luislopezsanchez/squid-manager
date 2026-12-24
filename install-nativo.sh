@@ -702,6 +702,8 @@ install -o root -g root -m 755 "$INSTALL_DIR/squid/build_monthly_index.py" \
 # del propio backend. Mismo directorio que el indexador de arriba.
 install -o root -g root -m 755 "$INSTALL_DIR/squid/delete_historical_month.sh" \
     /usr/local/lib/squidmanager/delete_historical_month.sh
+install -o root -g root -m 755 "$INSTALL_DIR/squid/disconnect_client.sh" \
+    /usr/local/lib/squidmanager/disconnect_client.sh
 ok "Consolidacion mensual de logs archivados configurada"
 
 # ============================================
@@ -711,18 +713,16 @@ paso "7. Concediendo permisos al panel"
 
 # Casi sin comodines a proposito: son las ordenes exactas que ejecuta el
 # backend, y nada mas. Es bastante menos de lo que concede montar el socket de
-# Docker, que es lo que hace falta en el otro modo. La unica excepcion es
-# "conntrack -D -s *" (terminar la conexion ya abierta de un cliente): la IP
-# es, por naturaleza, un argumento que cambia en cada uso -se valida como IP
-# real antes de llegar aca (ver runtime/native_runtime.py), y como el backend
-# nunca invoca esto con shell=True, no hay forma de colar nada mas alla de
-# esa IP en el comando real que corre.
+# Docker, que es lo que hace falta en el otro modo. La unica con argumento libre
+# es la de terminar la conexion de un cliente: pasa por disconnect_client.sh,
+# que acepta exactamente una IP de host valida (el comodin de sudo, en cambio,
+# admite cualquier resto de argumentos: auditoria 2026-12-24, DEP-5).
 cat > /etc/sudoers.d/squidmanager <<EOF
 # Permisos minimos del panel SquidManager sobre Squid.
 ${APP_USER} ALL=(root) NOPASSWD: ${SQUID_BIN} -f /etc/squid/squid.conf -k reconfigure
 ${APP_USER} ALL=(root) NOPASSWD: ${SQUID_BIN} -k parse -f /etc/squid/squid.conf.candidate
 ${APP_USER} ALL=(root) NOPASSWD: /usr/bin/systemctl restart squid
-${APP_USER} ALL=(root) NOPASSWD: /usr/sbin/conntrack -D -s *
+${APP_USER} ALL=(root) NOPASSWD: /usr/local/lib/squidmanager/disconnect_client.sh *
 # Actualizaciones (ver docs/actualizaciones-automaticas.md): el panel NUNCA ejecuta la
 # actualizacion en si, solo puede adelantar CUANDO este script -que decide
 # por su cuenta si corresponde actuar, leyendo el estado que el propio panel

@@ -249,7 +249,7 @@ def test_nativo_termina_conexion_via_conntrack(monkeypatch):
 
     assert ok
     assert "192.168.1.50" in mensaje
-    assert llamadas["cmd"][-3:] == ["-D", "-s", "192.168.1.50"]
+    assert llamadas["cmd"][-2:] == ["/usr/local/lib/squidmanager/disconnect_client.sh", "192.168.1.50"]
 
 
 def test_nativo_conntrack_sin_conexiones_no_es_un_error(monkeypatch):
