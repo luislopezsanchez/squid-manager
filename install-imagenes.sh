@@ -62,6 +62,10 @@ else
     ok "docker-compose.yml descargado"
 fi
 
+# --- Reglas del proxy del socket de Docker (auditoria 2026-12-24, DEP-3): se renuevan siempre ---
+mkdir -p docker
+obtener docker/socket-proxy.cfg.template docker/socket-proxy.cfg.template
+
 # --- .env con secretos aleatorios ---
 if [[ ! -f .env ]]; then
     info "Creando .env con claves aleatorias..."

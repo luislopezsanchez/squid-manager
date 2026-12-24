@@ -100,22 +100,6 @@ def test_project_dir_devuelve_none_si_el_compose_no_es_accesible(monkeypatch):
     assert docker_runtime.project_dir() is None  # no lanza
 
 
-def test_project_dir_none_no_lanza_al_sincronizar_el_puerto(monkeypatch):
-    """La consecuencia práctica: con project_dir() == None, sync_env_port
-    devuelve un (False, motivo) legible en vez de propagar la excepción, y
-    el arranque puede seguir hasta el `squid -k reconfigure`."""
-    from app.services.runtime import docker_runtime
-
-    monkeypatch.setattr(docker_runtime, "project_dir", lambda: None)
-
-    ok, msg = docker_runtime.sync_env_port("3128")
-    assert ok is False
-    assert "PROJECT_DIR" in msg
-
-
-# ---------------------------------------------------------------------------
-# Lectura de puertos en escucha (sin depender de ss ni netstat)
-# ---------------------------------------------------------------------------
 def test_detecta_los_puertos_en_escucha(tmp_path):
     # Formato real de /proc/net/tcp: 0A es LISTEN, 01 es ESTABLISHED.
     # 0x0C38 = 3128, 0x1F90 = 8080, 0x0050 = 80.

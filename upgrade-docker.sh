@@ -115,6 +115,11 @@ fi
 if [ "$(id -u)" = "0" ] && [ "$(stat -c %u "$PROJECT_DIR")" != "0" ]; then
     chown root:root "$PROJECT_DIR" && chmod 755 "$PROJECT_DIR"
 fi
+# El .env (SECRET_KEY, DB_PASS, DATA_KEY) tampoco es ya del backend (DEP-3): lo escribe solo el servicio de
+# actualizacion, como root.
+if [ "$(id -u)" = "0" ] && [ -f "$PROJECT_DIR/.env" ] && [ "$(stat -c %u "$PROJECT_DIR/.env")" != "0" ]; then
+    chown root:root "$PROJECT_DIR/.env" && chmod 600 "$PROJECT_DIR/.env"
+fi
 
 echo "=== 1. Backup antes de actualizar ==="
 # Copia propiedad de root (imagen del updater o /usr/local/lib del host), nunca la del checkout.

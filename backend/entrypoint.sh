@@ -33,24 +33,10 @@ if [ -d /etc/squid/ssl_cert ]; then
     [ -f /etc/squid/ssl_cert/squid-ca.crt ] && chown proxy:proxy /etc/squid/ssl_cert/squid-ca.crt && chmod 644 /etc/squid/ssl_cert/squid-ca.crt
 fi
 
-# PROJECT_DIR es un bind-mount del directorio del proyecto en el HOST (no un
-# volumen de Docker): su dueño es quien lo haya clonado ahí, casi siempre
-# root. sync_env_port() escribe el .env con un fichero temporal en el MISMO
-# directorio (para el rename atómico), así que hace falta permiso de
-# escritura tanto en el .env como en el directorio que lo contiene -no
-# alcanza con tocar solo el archivo.
-#
-# Se corrige SOLO el directorio de nivel superior (no recursivo) y el propio
-# .env: el resto del repo (backend/, frontend/, .git/...) no lo toca este
-# proceso para nada y no hace falta tocarle el dueño, que además rompería
-# los permisos con los que un admin humano espera encontrarse el checkout
-# de git en el host.
-#
-# Auditoria 2026-12-24 (DEP-2): el directorio YA NO se le da al backend. Con el directorio suyo podia reemplazar
-# los scripts que root ejecuta al actualizar. Solo recibe los dos archivos que escribe; los reescribe en su sitio
-# (sin temporal + rename, que exigiria el directorio).
+# PROJECT_DIR es un bind-mount del directorio del proyecto en el HOST. El backend solo escribe en el
+# .update_state.json (en su sitio, sin temporal + rename): el directorio no es suyo (auditoria 2026-12-24, DEP-2)
+# y el .env tampoco (DEP-3): el puerto publicado lo cambia el servicio de actualizacion, que corre como root.
 if [ -n "${PROJECT_DIR:-}" ] && [ -d "$PROJECT_DIR" ]; then
-    [ -f "$PROJECT_DIR/.env" ] && chown squidmgr:proxy "$PROJECT_DIR/.env"
     [ -e "$PROJECT_DIR/.update_state.json" ] || install -m 644 /dev/null "$PROJECT_DIR/.update_state.json"
     [ -L "$PROJECT_DIR/.update_state.json" ] || chown squidmgr:proxy "$PROJECT_DIR/.update_state.json"
 fi

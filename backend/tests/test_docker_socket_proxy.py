@@ -77,10 +77,14 @@ def test_proxy_no_expone_puertos_hacia_fuera(compose):
     assert "ports" not in compose["services"]["docker-socket-proxy"]
 
 
-@pytest.mark.parametrize("variable", ["CONTAINERS", "EXEC", "NETWORKS", "VOLUMES", "POST"])
-def test_proxy_habilita_lo_que_hace_falta(compose, variable):
-    env = compose["services"]["docker-socket-proxy"]["environment"]
-    assert env.get(variable) == 1
+def test_proxy_usa_las_reglas_propias_solo_para_squid(compose):
+    """Auditoria 2026-12-24, DEP-3: CONTAINERS=1 + POST=1 dejaba crear contenedores privilegiados. Ahora las reglas
+    son propias (docker/socket-proxy.cfg.template) y se limitan al contenedor de Squid por nombre."""
+    proxy = compose["services"]["docker-socket-proxy"]
+    assert proxy["environment"]["SQUID_CONTAINER"] == compose["services"]["squid"]["container_name"]
+    assert any("socket-proxy.cfg.template:/usr/local/etc/haproxy/haproxy.cfg.template" in v for v in proxy["volumes"])
+    for generica in ("CONTAINERS", "POST", "VOLUMES", "IMAGES", "EXEC"):
+        assert generica not in proxy["environment"]
 
 
 @pytest.mark.parametrize("variable", [
@@ -128,13 +132,8 @@ def test_backend_entrypoint_corrige_el_dueno_de_etc_squid(entrypoint_backend):
     assert "squidmgr:proxy" in entrypoint_backend
 
 
-def test_backend_entrypoint_corrige_el_dueno_de_project_dir(entrypoint_backend):
-    """PROJECT_DIR es un bind-mount del host (no un volumen de Docker), casi
-    siempre propiedad de root: sync_env_port() necesita escribir el .env ahí
-    (con un temporal en el mismo directorio, para el rename atómico), y sin
-    esto el backend sin privilegios se queda sin poder sincronizar el
-    PROXY_PORT tras cambiar el puerto -confirmado en vivo: 'Permission
-    denied' al escribir .env.tmp-*, y el contenedor de Squid recreándose en
-    el puerto viejo en vez del nuevo."""
-    assert "PROJECT_DIR" in entrypoint_backend
-    assert '.env' in entrypoint_backend
+def test_backend_entrypoint_no_le_da_el_env_al_backend(entrypoint_backend):
+    """El .env (SECRET_KEY, DB_PASS, DATA_KEY) ya no es del backend: el puerto lo escribe el servicio de
+    actualizacion (auditoria 2026-12-24, DEP-3)."""
+    assert 'chown squidmgr:proxy "$PROJECT_DIR/.env"' not in entrypoint_backend
+    assert ".update_state.json" in entrypoint_backend

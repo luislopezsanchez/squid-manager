@@ -263,6 +263,72 @@ lanzar_auxiliar() {
         bash /usr/local/lib/squidmanager/docker-autoupdate-check.sh >/dev/null
 }
 
+# --- Puerto publicado del proxy (auditoria 2026-12-24, DEP-3) ----------------
+# El backend ya no puede crear contenedores: cuando el puerto del panel cambia deja proxy_port.status=pending
+# en el estado y este servicio (root) ajusta PROXY_PORT en el .env y recrea Squid con Docker Compose.
+escribir_puerto() {
+    # $1=status ("ok"|"error") $2=mensaje
+    SM_STATUS="$1" SM_MSG="$2" "$PY" -c "
+import json, os
+from datetime import datetime, timezone
+with open('$ESTADO', encoding='utf-8') as f:
+    datos = json.load(f)
+pp = datos.setdefault('proxy_port', {})
+pp['status'] = os.environ['SM_STATUS']
+pp['message'] = os.environ['SM_MSG'][-500:]
+pp['finished_at'] = datetime.now(timezone.utc).replace(tzinfo=None).isoformat() + 'Z'
+tmp = '$ESTADO.tmp'
+with open(tmp, 'w', encoding='utf-8') as f:
+    json.dump(datos, f, ensure_ascii=False, indent=2)
+    f.write('\n')
+_st = os.stat('$ESTADO'); os.replace(tmp, '$ESTADO'); os.chown('$ESTADO', _st.st_uid, _st.st_gid)
+"
+}
+
+fijar_puerto_en_env() {
+    # $1=.env $2=puerto. Cambia SOLO la linea PROXY_PORT (o la agrega); conserva el resto, el dueno y el modo.
+    "$PY" - "$1" "$2" <<'PYEOF'
+import os, re, sys
+ruta, puerto = sys.argv[1], sys.argv[2]
+with open(ruta, encoding="utf-8") as f:
+    lineas = f.read().splitlines()
+hecho = False
+for i, l in enumerate(lineas):
+    if re.match(r"^\s*PROXY_PORT\s*=", l):
+        lineas[i] = f"PROXY_PORT={puerto}"
+        hecho = True
+if not hecho:
+    lineas.append(f"PROXY_PORT={puerto}")
+st = os.stat(ruta)
+tmp = ruta + ".tmp-puerto"
+fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, st.st_mode & 0o777)
+with os.fdopen(fd, "w", encoding="utf-8") as f:
+    f.write("\n".join(lineas) + "\n")
+os.chown(tmp, st.st_uid, st.st_gid)
+os.replace(tmp, ruta)
+PYEOF
+}
+
+aplicar_puerto_proxy() {
+    [ "$(leer_campo proxy_port.status)" = "pending" ] || return 0
+    local puerto salida
+    puerto="$(leer_campo proxy_port.port)"
+    if ! [[ "$puerto" =~ ^[0-9]{1,5}$ ]] || [ "$puerto" -lt 1 ] || [ "$puerto" -gt 65535 ]; then
+        escribir_puerto "error" "Puerto no valido: $puerto"
+        return 0
+    fi
+    log "Publicando el proxy en el puerto $puerto"
+    if ! fijar_puerto_en_env "$PROJECT_DIR/.env" "$puerto"; then
+        escribir_puerto "error" "No se pudo escribir PROXY_PORT en $PROJECT_DIR/.env"
+        return 0
+    fi
+    if salida="$(cd "$PROJECT_DIR" && timeout 300 docker compose up -d --no-deps --force-recreate squid 2>&1)"; then
+        escribir_puerto "ok" "Proxy publicado en el puerto $puerto"
+    else
+        escribir_puerto "error" "Docker Compose no pudo recrear Squid: $salida"
+    fi
+}
+
 # --- Flujo principal -------------------------------------------------------
 
 # El contenedor auxiliar solo aplica: la orden ya fue consumida por quien lo lanzo.
@@ -300,6 +366,8 @@ if [ "$(leer_campo apply.status)" = "running" ]; then
     log "Se encontro una actualizacion 'running' de una corrida anterior que no termino -se marca como interrumpida"
     escribir_apply "error" "" "La actualizacion se interrumpio antes de terminar (reinicio del host u otro corte). Revisa el estado del servidor a mano antes de reintentar."
 fi
+
+aplicar_puerto_proxy
 
 APROBADO="$(leer_campo request.approved)"
 [ "$APROBADO" = "True" ] || exit 0

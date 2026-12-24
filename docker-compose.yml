@@ -76,13 +76,9 @@ services:
     container_name: squidmgr-docker-proxy
     restart: unless-stopped
     environment:
-      CONTAINERS: 1
-      EXEC: 1
-      NETWORKS: 1
-      VOLUMES: 1
-      IMAGES: 1
-      POST: 1
-      ALLOW_RESTARTS: 1
+      # Las reglas viven en docker/socket-proxy.cfg.template (auditoria 2026-12-24, DEP-3): solo inspeccionar,
+      # ejecutar y reiniciar el contenedor de Squid, por nombre. Crear contenedores ya no es posible desde aqui.
+      SQUID_CONTAINER: squidmgr-proxy
       # Todo lo demas queda en su valor por defecto (0/deshabilitado):
       # BUILD, COMMIT, CONFIGS, DISTRIBUTION, GRPC, INFO, NODES, PLUGINS,
       # SERVICES, SESSION, SWARM, SYSTEM, TASKS, AUTH, SECRETS.
@@ -92,6 +88,7 @@ services:
       # escritura sobre la API -esa restriccion la hace el propio proxy
       # segun las variables de arriba, no el modo de montaje.
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./docker/socket-proxy.cfg.template:/usr/local/etc/haproxy/haproxy.cfg.template:ro
     networks:
       - squidnet
     # Sin exponer nada hacia fuera: solo el backend le habla, por la red
