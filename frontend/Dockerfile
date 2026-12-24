@@ -18,7 +18,10 @@ RUN apk add --no-cache openssl
 # Auditoria 2026-12-24 (DEP-4): HTTP y HTTPS. nginx.conf es el cuerpo comun; los servidores salen de la plantilla.
 COPY nginx.conf /etc/nginx/panel.conf
 COPY nginx-servidores.conf.template /etc/nginx/templates/default.conf.template
-COPY --chmod=755 10-panel-tls.sh /docker-entrypoint.d/10-panel-tls.sh
+COPY 10-panel-tls.sh /docker-entrypoint.d/10-panel-tls.sh
+# chmod aparte: algunos constructores ignoran COPY --chmod, y el entrypoint de nginx salta en silencio los scripts
+# no ejecutables (sin certificado, nginx no arranca).
+RUN chmod 755 /docker-entrypoint.d/10-panel-tls.sh
 ENV WEB_TLS_PORT=3443 WEB_HTTP_REDIRECT=0 PANEL_HSTS=0
 EXPOSE 80 443
 CMD ["nginx", "-g", "daemon off;"]

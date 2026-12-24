@@ -28,6 +28,8 @@ def test_cabeceras_en_todas_las_locations():
 def test_imagen_genera_certificado_si_no_hay():
     d = (FRONT / "Dockerfile").read_text(encoding="utf-8")
     assert "/docker-entrypoint.d/10-panel-tls.sh" in d and "EXPOSE 80 443" in d
+    # Sin bit de ejecucion el entrypoint de nginx lo salta y nginx no arranca (pasaba con COPY --chmod en el CI).
+    assert "RUN chmod 755 /docker-entrypoint.d/10-panel-tls.sh" in d
     s = (FRONT / "10-panel-tls.sh").read_text(encoding="utf-8")
     assert '[ -s "$D/panel.crt" ] && [ -s "$D/panel.key" ] && exit 0' in s   # respeta el certificado propio
     assert 'chmod 600 "$D/panel.key"' in s
