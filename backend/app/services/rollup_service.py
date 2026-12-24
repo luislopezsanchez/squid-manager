@@ -44,6 +44,9 @@ logger = logging.getLogger(__name__)
 ACCESS_LOG_PATH = "/var/log/squid/access.log"
 _POLL_SECONDS = 30
 _BATCH_LINES = 200_000
+# Lo máximo que se lee de una vez de un log sin comprimir (auditoría 2026-12-24, REN-1): un access.log de varios GB
+# ya no se carga entero en memoria.
+_MAX_BYTES = 64 * 1024 * 1024
 # Días de agregados que se conservan (las ventanas del panel llegan a 30d;
 # el resto es margen para rangos libres y comparativas).
 RETENTION_DAYS = int(os.environ.get("ROLLUP_RETENTION_DAYS", "120"))
@@ -58,6 +61,7 @@ _FALLOS = ("TCP_MISS", "TCP_REFRESH_MODIFIED", "TCP_CLIENT_REFRESH_MISS", "TCP_S
 
 _ready = False           # True cuando terminó el backfill inicial
 _lock = threading.Lock()  # una sola ingesta a la vez (hilo de fondo / tests)
+_fallo: dict = {"ultimo": None}  # epoch del último ciclo fallido; None si el último fue bien (DAT-3)
 
 
 # ---------------------------------------------------------------------------
@@ -115,7 +119,7 @@ class Agregado:
             self.lat[(h, _bucket_lat(e["elapsed_ms"]))] += 1
         self.status[(h, status)] += 1
 
-        u = e["user"]
+        u = (e["user"] or "")[:255]  # mismo límite que el dominio: la columna es de 255 (auditoría 2026-12-24, DAT-3)
         if u:
             r = self.user[(h, u)]
             r[0] += 1
@@ -252,12 +256,17 @@ def _rotados() -> list[tuple[str, str]]:
     return out
 
 
-def _leer_lineas_desde(ruta: str, offset: int = 0):
-    """Líneas completas de `ruta` desde `offset` (bytes). Devuelve
+def _leer_lineas_desde(ruta: str, offset: int = 0, max_bytes: int | None = None):
+    """Líneas completas de `ruta` desde `offset` (bytes), como mucho `max_bytes` (por defecto _MAX_BYTES). Devuelve
     (lineas, nuevo_offset). Solo para archivos sin comprimir."""
+    max_bytes = max_bytes or _MAX_BYTES
     with open(ruta, "rb") as f:
         f.seek(offset)
-        chunk = f.read()
+        chunk = f.read(max_bytes)
+        # Una "línea" de más de max_bytes no es del access.log: se salta entera para no quedarse atascado en ella.
+        while chunk and b"\n" not in chunk and len(chunk) == max_bytes:
+            offset += len(chunk)
+            chunk = f.read(max_bytes)
     if not chunk:
         return [], offset
     ult = chunk.rfind(b"\n")
@@ -267,24 +276,35 @@ def _leer_lineas_desde(ruta: str, offset: int = 0):
     return completo.decode("utf-8", errors="replace").splitlines(), offset + len(completo)
 
 
-def _ingerir_archivo_completo(db, ruta: str, parse) -> int:
+def _ingerir_archivo_completo(db, ruta: str, parse, stem: str) -> int:
+    """Ingiere un rotado entero por lotes. Cada lote se confirma junto con las líneas ya consumidas (`pos:<stem>`), así
+    que si el ciclo se corta a mitad, el siguiente sigue desde ahí en vez de volver a contar el archivo (auditoría
+    2026-12-24, DAT-2)."""
     abrir = gzip.open if ruta.endswith(".gz") else open
+    hechas = int(_get_state(db, f"pos:{stem}") or 0)
     total = 0
+    n = 0
     lote = []
-    with abrir(ruta, "rt", encoding="utf-8", errors="replace") as f:
-        for linea in f:
-            lote.append(linea.rstrip("\n"))
-            if len(lote) >= _BATCH_LINES:
-                ag = agregar_lineas(lote, parse)
-                _volcar(db, ag)
-                db.commit()
-                total += ag.lineas
-                lote = []
-    if lote:
+
+    def volcar_lote():
+        nonlocal total, lote
         ag = agregar_lineas(lote, parse)
         _volcar(db, ag)
+        _set_state(db, f"pos:{stem}", str(n))
         db.commit()
         total += ag.lineas
+        lote = []
+
+    with abrir(ruta, "rt", encoding="utf-8", errors="replace") as f:
+        for linea in f:
+            n += 1
+            if n <= hechas:
+                continue
+            lote.append(linea.rstrip("\n"))
+            if len(lote) >= _BATCH_LINES:
+                volcar_lote()
+    if lote:
+        volcar_lote()
     return total
 
 
@@ -314,10 +334,18 @@ def tick() -> dict:
                         viejo = (stem, ruta)
                         break
                 if viejo:
-                    lineas, _ = _leer_lineas_desde(viejo[1], estado["offset"])
-                    ag = agregar_lineas(lineas, parse)
-                    _volcar(db, ag)
-                    resumen["lineas"] += ag.lineas
+                    # Por tramos acotados, guardando el offset con cada uno: si se corta, el siguiente ciclo vuelve a
+                    # encontrar este archivo por su inode y sigue desde ahí.
+                    offset = estado["offset"]
+                    while True:
+                        lineas, offset = _leer_lineas_desde(viejo[1], offset)
+                        if not lineas:
+                            break
+                        ag = agregar_lineas(lineas, parse)
+                        _volcar(db, ag)
+                        _set_state(db, "active", json.dumps({"inode": estado["inode"], "offset": offset}))
+                        db.commit()
+                        resumen["lineas"] += ag.lineas
                     _set_state(db, f"arch:{viejo[0]}", "done")
                 else:
                     # No se pudo identificar (ya comprimido): mejor perder unos
@@ -335,11 +363,13 @@ def tick() -> dict:
                 if _get_state(db, f"arch:{stem}") is not None:
                     continue
                 try:
-                    n = _ingerir_archivo_completo(db, ruta, parse)
+                    n = _ingerir_archivo_completo(db, ruta, parse, stem)
                 except OSError as e:
+                    db.rollback()
                     logger.warning("No se pudo leer el log rotado %s: %s", ruta, e)
                     continue
                 _set_state(db, f"arch:{stem}", "done")
+                db.execute(text("DELETE FROM ru_state WHERE k=:k"), {"k": f"pos:{stem}"})
                 db.commit()
                 resumen["archivos"] += 1
                 resumen["lineas"] += n
@@ -359,8 +389,6 @@ def tick() -> dict:
                     offset = nuevo
                     _set_state(db, "active", json.dumps({"inode": st.st_ino, "offset": offset}))
                     db.commit()
-                    if len(lineas) < _BATCH_LINES:
-                        break
                 if not estado:
                     _set_state(db, "active", json.dumps({"inode": st.st_ino, "offset": offset}))
                     db.commit()
@@ -368,9 +396,14 @@ def tick() -> dict:
             _set_state(db, "ready", "1")
             db.commit()
             _ready = True
+            _fallo["ultimo"] = None
             return resumen
         except Exception:
             db.rollback()
+            # Hasta que un ciclo vuelva a ir bien, las consultas leen el log directo en vez de unos agregados que pueden
+            # estar incompletos (auditoría 2026-12-24, DAT-3).
+            _ready = False
+            _fallo["ultimo"] = time.time()
             raise
         finally:
             db.close()
@@ -428,6 +461,8 @@ def disponible(seconds: int | None = None, desde: float | None = None, hasta: fl
         return False
     if _ready:
         return True
+    if _fallo["ultimo"] is not None:
+        return False
     # Tras un reinicio el hilo aún no corrió: el estado persistido dice si
     # el backfill ya se hizo alguna vez.
     db = SessionLocal()

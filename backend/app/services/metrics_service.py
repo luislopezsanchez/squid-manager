@@ -16,7 +16,7 @@ import time
 import logging
 import threading
 from pathlib import Path
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from datetime import datetime
 
 from app.services.runtime import get_runtime
@@ -466,22 +466,27 @@ def _rotated_log_files() -> list[str]:
     return [ruta for _, ruta in candidatos]
 
 
-def _iter_rotated_lines_reverse():
+def _ts_linea(linea: str) -> float:
+    try:
+        return float(linea.split(" ", 1)[0])
+    except ValueError:
+        return 0.0
+
+
+def _iter_rotated_lines_reverse(max_lines: int, hasta: float | None = None):
     """Líneas de los access.log rotados, más recientes primero, dentro de
     cada archivo también de la última a la primera -mismo orden que
     `iter_lines_reverse` da para el activo, para poder encadenar los dos
     sin alterar el criterio de corte de quien llama.
 
-    A diferencia del activo (que puede seguir escribiéndose y ser grande:
-    de ahí la lectura por bloques de `iter_lines_reverse`), un archivo ya
-    rotado está cerrado y es de un solo día -leerlo entero a memoria es
-    seguro y simple; en la práctica son cientos de KB, no gigabytes.
+    De cada archivo se guardan como mucho las últimas `max_lines` líneas no posteriores a `hasta` (quien llama no usa
+    más): un rotado de varios GB, o comprimido, ya no se carga entero en memoria (auditoría 2026-12-24, REN-1).
     """
     for ruta in _rotated_log_files():
         try:
             abrir = gzip.open if ruta.endswith(".gz") else open
             with abrir(ruta, "rt", encoding="utf-8", errors="replace") as f:
-                lineas = f.readlines()
+                lineas = deque((x for x in f if hasta is None or _ts_linea(x) <= hasta), maxlen=max_lines)
         except OSError as e:
             logger.warning(f"No se pudo leer el log rotado {ruta}: {e}")
             continue
@@ -553,7 +558,7 @@ def _read_recent_logs(seconds: int = 60, max_lines: int = 50_000) -> list[dict]:
 
     llego_al_corte = _consumir(iter_lines_reverse(ACCESS_LOG_PATH, max_lines=max_lines))
     if not llego_al_corte:
-        _consumir(_iter_rotated_lines_reverse())
+        _consumir(_iter_rotated_lines_reverse(max_lines))
 
     entries.reverse()
     return entries
@@ -612,7 +617,7 @@ def _read_rango(desde: float, hasta: float, max_lines: int = 400_000) -> list[di
 
     llego_al_corte = _consumir(iter_lines_reverse(ACCESS_LOG_PATH, max_lines=max_lines))
     if not llego_al_corte:
-        _consumir(_iter_rotated_lines_reverse())
+        _consumir(_iter_rotated_lines_reverse(max_lines, hasta))
 
     entries.reverse()
     return entries

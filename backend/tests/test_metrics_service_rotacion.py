@@ -42,7 +42,7 @@ def test_iter_rotated_lines_reverse_lee_gz_y_texto_plano(tmp_path, monkeypatch):
         f.write(_linea(100) + "\n")
     monkeypatch.setattr(metrics_service, "ACCESS_LOG_PATH", str(tmp_path / "access.log"))
 
-    lineas = list(metrics_service._iter_rotated_lines_reverse())
+    lineas = list(metrics_service._iter_rotated_lines_reverse(1000))
     # El archivo mas reciente primero, y dentro de cada uno, de la ultima
     # linea a la primera.
     assert lineas == [_linea(300), _linea(200), _linea(100)]
@@ -90,7 +90,7 @@ def test_ventana_grande_sigue_en_los_rotados_si_el_activo_no_alcanza(monkeypatch
     )
     # Rotados: una línea de "ayer", dentro de la ventana de 7 días.
     lineas_rotadas = [_linea(ahora - 86400)]
-    monkeypatch.setattr(metrics_service, "_iter_rotated_lines_reverse", lambda: iter(lineas_rotadas))
+    monkeypatch.setattr(metrics_service, "_iter_rotated_lines_reverse", lambda *a: iter(lineas_rotadas))
 
     resultado = metrics_service._read_recent_logs(seconds=7 * 86400)
     assert len(resultado) == 3
@@ -112,7 +112,7 @@ def test_se_detiene_al_pasar_el_corte_dentro_de_un_rotado(monkeypatch):
         _linea(ahora - 90000),     # ya fuera (>24h)
         _linea(ahora - 200000),    # mas vieja todavia -no deberia ni mirarse
     ]
-    monkeypatch.setattr(metrics_service, "_iter_rotated_lines_reverse", lambda: iter(lineas_rotadas))
+    monkeypatch.setattr(metrics_service, "_iter_rotated_lines_reverse", lambda *a: iter(lineas_rotadas))
 
     resultado = metrics_service._read_recent_logs(seconds=86400)
     assert len(resultado) == 1
@@ -128,7 +128,7 @@ def test_respeta_max_lines_entre_activo_y_rotados(monkeypatch):
         lambda path, max_lines: reversed(lineas_activo),
     )
     lineas_rotadas = [_linea(ahora - 86400 - i) for i in range(10)]
-    monkeypatch.setattr(metrics_service, "_iter_rotated_lines_reverse", lambda: iter(lineas_rotadas))
+    monkeypatch.setattr(metrics_service, "_iter_rotated_lines_reverse", lambda *a: iter(lineas_rotadas))
 
     resultado = metrics_service._read_recent_logs(seconds=30 * 86400, max_lines=5)
     assert len(resultado) == 5
@@ -142,7 +142,7 @@ def test_read_rango_filtra_por_desde_y_hasta(monkeypatch):
         "app.services.log_service.iter_lines_reverse",
         lambda path, max_lines: reversed(lineas),
     )
-    monkeypatch.setattr(metrics_service, "_iter_rotated_lines_reverse", lambda: iter(()))
+    monkeypatch.setattr(metrics_service, "_iter_rotated_lines_reverse", lambda *a: iter(()))
 
     resultado = metrics_service._read_rango(desde=150, hasta=350)
     assert [e["timestamp"] for e in resultado] == [200, 300]
@@ -155,7 +155,7 @@ def test_read_rango_sigue_en_rotados_si_desde_es_mas_viejo_que_el_activo(monkeyp
         lambda path, max_lines: reversed(lineas_activo),
     )
     lineas_rotadas = [_linea(200), _linea(100)]
-    monkeypatch.setattr(metrics_service, "_iter_rotated_lines_reverse", lambda: iter(lineas_rotadas))
+    monkeypatch.setattr(metrics_service, "_iter_rotated_lines_reverse", lambda *a: iter(lineas_rotadas))
 
     resultado = metrics_service._read_rango(desde=150, hasta=1000)
     assert [e["timestamp"] for e in resultado] == [200, 300, 400]
