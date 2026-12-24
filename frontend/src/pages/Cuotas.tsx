@@ -1,3 +1,4 @@
+import { siVisible } from '../utils/visible'
 import { traducir } from '../i18n'
 import { IconEdit, IconGroups } from '../components/Icons'
 import { useEffect, useMemo, useState } from 'react'
@@ -399,7 +400,7 @@ export default function Cuotas() {
   // parpadear la pantalla ni molesta si hay un modal abierto.
   useEffect(() => {
     load()
-    const interval = setInterval(load, 8000)
+    const interval = setInterval(siVisible(load), 8000)
     return () => clearInterval(interval)
   }, [])
 

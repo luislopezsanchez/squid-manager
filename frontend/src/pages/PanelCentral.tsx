@@ -1,3 +1,4 @@
+import { siVisible } from '../utils/visible'
 import { traducir } from '../i18n'
 import { useState, useEffect, useRef, Component } from 'react'
 import type { ReactNode } from 'react'
@@ -846,7 +847,7 @@ export default function PanelCentral() {
     // Cada nodo implica un login + un dashboard completo contra otra
     // instancia -no tiene sentido repetirlo cada pocos segundos como el
     // dashboard local, que solo lee de su propio proceso.
-    intervalRef.current = setInterval(() => { loadEstado(); loadAlertas() }, 30000)
+    intervalRef.current = setInterval(siVisible(() => { loadEstado(); loadAlertas() }), 30000)
     return () => { if (intervalRef.current) clearInterval(intervalRef.current) }
   }, [config?.enabled])
 

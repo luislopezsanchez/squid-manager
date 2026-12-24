@@ -1,3 +1,4 @@
+import { siVisible } from '../utils/visible'
 import { traducir, cambiarIdioma, idiomaActual, IDIOMAS, type Idioma } from '../i18n'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useState, useEffect, useRef } from 'react'
@@ -120,12 +121,12 @@ export default function Layout() {
   useEffect(() => {
     checkPending()
     checkVersion()
-    const interval = setInterval(checkPending, 5000)
+    const interval = setInterval(siVisible(checkPending), 5000)
     // La comprobación real contra GitHub la hace el backend cada 6 h; acá
     // solo se relee el estado ya calculado, así que alcanza con sondear
     // bastante menos seguido -salvo mientras haya un ciclo activo, ver
     // checkVersion(), que ahí pasa a cada 4s por su cuenta-.
-    const intervalVersion = setInterval(checkVersion, 5 * 60 * 1000)
+    const intervalVersion = setInterval(siVisible(checkVersion), 5 * 60 * 1000)
     // Refresco inmediato cuando una pantalla guarda un cambio que requiere
     // Aplicar, en vez de esperar hasta 5s a que llegue el próximo sondeo.
     window.addEventListener('squidmanager:cambio-pendiente', checkPending)

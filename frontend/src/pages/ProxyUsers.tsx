@@ -1,3 +1,4 @@
+import { siVisible } from '../utils/visible'
 import { traducir } from '../i18n'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -616,7 +617,7 @@ export default function ProxyUsers() {
   const { showToast, ToastContainer } = useToast()
   const { descargando: exportando, descargar, etiqueta: etiquetaExport } = useDescarga(showToast)
 
-  const loadUsers = (silent = false) => {
+  const loadUsers = (silent = false, conUsuarios = true) => {
     // silent=true (sondeo periódico, ver el useEffect de más abajo): no
     // vuelve a mostrar la pantalla de carga -eso vaciaba la tabla cada
     // pocos segundos-, solo refresca los datos por detrás. Antes la única
@@ -625,25 +626,27 @@ export default function ProxyUsers() {
     // fondo, el mismo problema: no había ningún refresco en vivo. Pedido
     // en vivo, 2026-09-27.
     if (!silent) setLoading(true)
-    // Cada llamada absorbe su propio error (que LDAP falle no debería tapar
-    // la lista local, ni al revés) -pero eso significa que un fallo total
-    // (los 2 servicios caídos a la vez, ej. bajo el límite de peticiones)
-    // antes se veía como "no hay usuarios", sin ninguna pista de que en
-    // realidad la carga falló. `usersFailed` distingue ambos casos.
-    let usersFailed = false
-    Promise.all([
-      api.listUsers().catch(() => { usersFailed = true; return [] }),
-      api.listLdapUsers().catch(() => { usersFailed = true; return [] }),
-    ]).then(([local, ldap]) => {
-      // Un sondeo silencioso que falla (red caída un instante, token por
-      // vencer) no debe vaciar la tabla que ya se veía bien: se deja todo
-      // como estaba y se reintenta en el próximo ciclo, sin mostrar ni un
-      // error ni una lista vacía de la nada.
-      if (silent && usersFailed) return
-      setLocalUsers(local.map((u: any) => ({ ...u, source: 'local' as const })))
-      setLdapUsers(ldap.map((u: any) => ({ ...u, source: 'ldap' as const })))
-      setLoadError(usersFailed && local.length === 0 && ldap.length === 0)
-    }).finally(() => setLoading(false))
+    if (conUsuarios) {
+      // Cada llamada absorbe su propio error (que LDAP falle no debería tapar
+      // la lista local, ni al revés) -pero eso significa que un fallo total
+      // (los 2 servicios caídos a la vez, ej. bajo el límite de peticiones)
+      // antes se veía como "no hay usuarios", sin ninguna pista de que en
+      // realidad la carga falló. `usersFailed` distingue ambos casos.
+      let usersFailed = false
+      Promise.all([
+        api.listUsers().catch(() => { usersFailed = true; return [] }),
+        api.listLdapUsers().catch(() => { usersFailed = true; return [] }),
+      ]).then(([local, ldap]) => {
+        // Un sondeo silencioso que falla (red caída un instante, token por
+        // vencer) no debe vaciar la tabla que ya se veía bien: se deja todo
+        // como estaba y se reintenta en el próximo ciclo, sin mostrar ni un
+        // error ni una lista vacía de la nada.
+        if (silent && usersFailed) return
+        setLocalUsers(local.map((u: any) => ({ ...u, source: 'local' as const })))
+        setLdapUsers(ldap.map((u: any) => ({ ...u, source: 'ldap' as const })))
+        setLoadError(usersFailed && local.length === 0 && ldap.length === 0)
+      }).finally(() => setLoading(false))
+    }
 
     // Grupos y cuotas son metadata secundaria (solo alimentan el badge de
     // grupo y la barra de cuota de cada fila) -se piden aparte, en vez de
@@ -681,7 +684,10 @@ export default function ProxyUsers() {
 
   useEffect(() => {
     loadUsers()
-    const interval = setInterval(() => loadUsers(true), 8000)
+    // La lista completa de usuarios (puede ser de miles, locales y LDAP) se vuelve a pedir cada ~minuto; cada 8 s solo
+    // lo ligero que cambia a menudo (consumo de cuota, conectados, grupos). Auditoría 2026-12-24, REN-2.
+    let ciclo = 0
+    const interval = setInterval(siVisible(() => loadUsers(true, ++ciclo % 8 === 0)), 8000)
     return () => clearInterval(interval)
   }, [])
 
