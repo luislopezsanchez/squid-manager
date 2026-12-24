@@ -29,6 +29,9 @@ cargar_env_seguro() {
     while IFS= read -r linea || [ -n "$linea" ]; do
         [[ "$linea" =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
         clave="${BASH_REMATCH[2]}"; valor="${BASH_REMATCH[3]}"
+        # Lista blanca: en Docker el .env lo puede escribir el backend, y una clave como BASH_ENV, PATH, LD_PRELOAD o
+        # PROJECT_DIR le daria root a traves de este script (auditoria 2026-12-24, DEP-2).
+        [[ "$clave" =~ ^(DB_USER|DB_NAME|DB_PASS|WEB_PORT|PROXY_PORT|DEPLOY_MODE|RETENCION_DIAS_BACKUP|HTTPS?_PROXY|NO_PROXY|https?_proxy|no_proxy)$ ]] || continue
         if [[ "$valor" =~ ^\"(.*)\"[[:space:]]*$ ]] || [[ "$valor" =~ ^\'(.*)\'[[:space:]]*$ ]]; then valor="${BASH_REMATCH[1]}"; fi
         export "$clave=$valor"
     done < "$f"

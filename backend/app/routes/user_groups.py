@@ -28,7 +28,7 @@ from app.models.user_group import UserGroup, UserGroupMember
 from app.services.auth_service import get_current_admin, require_writer
 from app.services.config_state import mark_dirty
 from app.services.squid_service import apply_squid_config, purge_credentials
-from app.services.squid_names import validate_name, ensure_not_referenced
+from app.services.squid_names import validate_name, ensure_not_referenced, validate_member_username
 
 logger = logging.getLogger(__name__)
 
@@ -312,9 +312,7 @@ def add_member(
             detail="Este grupo consulta la pertenencia en el directorio LDAP: no tiene miembros propios que agregar.",
         )
 
-    username = (data.username or "").strip()
-    if not username or any(c.isspace() for c in username):
-        raise HTTPException(400, detail="Nombre de usuario inválido")
+    username = validate_member_username(data.username)
 
     existing = (
         db.query(UserGroupMember)

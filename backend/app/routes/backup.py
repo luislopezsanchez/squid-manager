@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 from io import StringIO
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form
@@ -26,13 +27,16 @@ from app.services.auth_service import require_writer
 from app.services.config_state import mark_dirty
 from app.services.squid_names import (
     validate_name, validate_acl_type, validate_value, validate_acl_names,
-    known_acl_names,
+    known_acl_names, validate_acl_value, validate_member_username,
 )
 from app.i18n import idioma_de_cabecera, traducir_dinamico
 from app.utils import utcnow
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+_USERNAME = re.compile(r"^[A-Za-z0-9._][A-Za-z0-9._-]{0,63}$")  # mismo patrón que proxy_users.USERNAME_PATTERN
+_FORBIDDEN_URL = re.compile(r"[\s\x00-\x1f]")
 
 BACKUP_VERSION = "0.6.0"
 # Un backup de esta herramienta son unos pocos cientos de KB. El límite evita
@@ -303,7 +307,7 @@ def _aplicar_backup_heredado(db, backup: dict, admin):
                 "«Cargar dominios» con el mismo nombre."
             )
         else:
-            a["value"] = validate_value(a["value"])
+            a["value"] = validate_acl_value(a["value"])
             existing = db.query(Acl).filter(Acl.name == a["name"]).first()
             if existing:
                 existing.type = a["type"]
@@ -338,7 +342,7 @@ def _aplicar_backup_heredado(db, backup: dict, admin):
             group.description = g.get("description")
             db.query(UserGroupMember).filter(UserGroupMember.group_id == group.id).delete()
         for username in g.get("members", []):
-            db.add(UserGroupMember(group_id=group.id, username=username))
+            db.add(UserGroupMember(group_id=group.id, username=validate_member_username(username, "miembro de grupo")))
         results["groups"] += 1
 
     if backup.get("access_rules"):
@@ -362,6 +366,8 @@ def _aplicar_backup_heredado(db, backup: dict, admin):
     # en lugar de aparecer activos y no poder autenticarse nunca.
     pending_password = []
     for u in backup.get("proxy_users", []):
+        if not _USERNAME.match(u["username"]):  # sin la clave o de otro tipo: «mal formado» (KeyError/TypeError)
+            raise HTTPException(400, detail=f"Usuario no válido en el backup: «{str(u.get('username'))[:64]}».")
         existing = db.query(ProxyUser).filter(ProxyUser.username == u["username"]).first()
         if not existing:
             db.add(ProxyUser(
@@ -383,6 +389,7 @@ def _aplicar_backup_heredado(db, backup: dict, admin):
         )
 
     for q in backup.get("navigation_quotas", []):
+        q["username"] = validate_member_username(q["username"], "usuario de la cuota")
         existing = db.query(NavigationQuota).filter(NavigationQuota.username == q["username"]).first()
         if not existing:
             db.add(NavigationQuota(
@@ -400,6 +407,7 @@ def _aplicar_backup_heredado(db, backup: dict, admin):
             existing.quota_throttle_bytes_per_sec = q.get("quota_throttle_bytes_per_sec")
 
     for lu in backup.get("ldap_users", []):
+        lu["username"] = validate_member_username(lu["username"], "usuario LDAP")
         existing = db.query(LdapUser).filter(LdapUser.username == lu["username"]).first()
         if existing:
             existing.display_name = lu.get("display_name")
@@ -413,11 +421,14 @@ def _aplicar_backup_heredado(db, backup: dict, admin):
         results["ldap_users"] += 1
 
     if backup.get("delay_pools"):
+        nombres_validos = known_acl_names(db)
         db.query(DelayPool).delete()
         for dp in backup["delay_pools"]:
             dp["parameters"] = validate_value(dp["parameters"], field="parámetros del delay pool")
             if dp.get("acl_name"):
-                dp["acl_name"] = validate_value(dp["acl_name"], field="ACL del delay pool")
+                dp["acl_name"] = validate_acl_names(dp["acl_name"], nombres_validos)
+            if dp.get("acl_names"):
+                dp["acl_names"] = validate_acl_names(dp["acl_names"], nombres_validos)
             dp = {k: v for k, v in dp.items() if k in {
                 "pool_class", "parameters", "acl_name", "description", "enabled",
                 "targets", "acl_names", "download_bps", "shared"}}
@@ -455,6 +466,8 @@ def _aplicar_backup_heredado(db, backup: dict, admin):
 
     nodos_sin_password = []
     for nodo_data in backup.get("monitored_nodes", []):
+        if not str(nodo_data.get("url", "")).startswith(("http://", "https://")) or _FORBIDDEN_URL.search(nodo_data["url"]):
+            raise HTTPException(400, detail="URL de nodo no válida en el backup.")
         existing = db.query(MonitoredNode).filter(MonitoredNode.url == nodo_data["url"]).first()
         if existing:
             existing.name = nodo_data["name"]
@@ -547,7 +560,8 @@ async def restore_backup_v2(
         if paquete.requiere_passphrase and simular:
             # Se puede revisar el contenido sin la contraseña, pero se avisa de lo que falta.
             resumen["aviso_contrasena"] = "Este backup incluye credenciales cifradas: pide la contraseña para restaurarlas."
-        informe = b2.restaurar(db, paquete, modo=modo, simular=simular)
+        informe = b2.restaurar(db, paquete, modo=modo, simular=simular,
+                               restaurar_modulos=admin.role == "superadmin")
     except b2.BackupError as e:
         raise HTTPException(400, detail=str(e))
     except HTTPException:

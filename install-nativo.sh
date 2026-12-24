@@ -354,7 +354,17 @@ if [ -d "$INSTALL_DIR/.git" ]; then
     fi
 
     git -C "$INSTALL_DIR" checkout --quiet "$BRANCH"
-    git -C "$INSTALL_DIR" reset --hard --quiet "origin/$BRANCH"
+    # Auditoria 2026-12-24 (SUP-1): la actualizacion aprobada en el panel aplica EXACTAMENTE el commit que se
+    # ofrecio (TARGET_COMMIT), no lo que haya en la rama al momento de aplicar, y ese commit tiene que estar
+    # publicado en la rama. Sin TARGET_COMMIT (invocacion a mano) se sigue la punta de la rama, como siempre.
+    DESTINO="origin/$BRANCH"
+    if [ -n "${TARGET_COMMIT:-}" ]; then
+        if ! [[ "$TARGET_COMMIT" =~ ^[0-9a-f]{40}$ ]] || ! git -C "$INSTALL_DIR" merge-base --is-ancestor "$TARGET_COMMIT" "origin/$BRANCH" 2>/dev/null; then
+            fail "El commit aprobado ($TARGET_COMMIT) no pertenece a origin/$BRANCH; no se actualiza."
+        fi
+        DESTINO="$TARGET_COMMIT"
+    fi
+    git -C "$INSTALL_DIR" reset --hard --quiet "$DESTINO"
 
     # El reset de arriba acaba de sobrescribir este mismo script EN DISCO si
     # $0 es (o es una copia de) $INSTALL_DIR/install-nativo.sh -el caso

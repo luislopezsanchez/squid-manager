@@ -350,6 +350,8 @@ instalar_temporizador_host() {
     # Copia de upgrade-docker.sh propiedad de root: el temporizador ejecuta esa y no la del checkout.
     install -o root -g root -m 755 "$INSTALL_DIR/upgrade-docker.sh" \
         /usr/local/lib/squidmanager/upgrade-docker.sh || return 1
+    install -o root -g root -m 755 "$INSTALL_DIR/backup-database.sh" \
+        /usr/local/lib/squidmanager/backup-database.sh || return 1
 
     cat > /etc/systemd/system/squidmanager-docker-autoupdate.service <<EOF || return 1
 [Unit]

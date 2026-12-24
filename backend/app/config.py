@@ -73,6 +73,9 @@ class Settings(BaseSettings):
     # comportamiento al actualizar.
     DEPLOY_MODE: str = "docker"
 
+    # Directorio de los archivos de estado de los hilos de fondo (ver app/utils/estado.py). Vacio = backend/.
+    STATE_DIR: str = ""
+
     # Nombre de la unidad de systemd, solo en modo nativo.
     NATIVE_SQUID_SERVICE: str = "squid"
 

@@ -20,12 +20,10 @@ ritmo, independiente del de syslog.
 """
 
 import calendar
-import json
 import logging
 import threading
 import time
 from datetime import datetime, timedelta
-from pathlib import Path
 
 from app.database import SessionLocal
 from app.models.navigation_quota import NavigationQuota
@@ -36,7 +34,8 @@ from app.models.user_group import UserGroup, UserGroupMember
 from app.models.acl import Acl
 from app.models.delay_pool import DelayPool
 from app.models.audit_log import AuditLog
-from app.services.log_service import read_new_lines, parse_line
+from app.services.log_service import fin_del_log, read_new_lines, parse_line
+from app.utils import estado
 from app.services.config_state import mark_dirty
 from app.utils import utcnow
 
@@ -52,8 +51,7 @@ logger = logging.getLogger(__name__)
 # también la auditoría de seguridad de septiembre (hallazgo 05-004): una
 # ruta fija y adivinable en /tmp, compartido con el resto del sistema en
 # instalación nativa, es además un vector de symlink.
-_BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
-_STATE_FILE = str(_BACKEND_DIR / ".quota_offset_state.json")
+_STATE_FILE = ".quota_offset_state.json"  # dentro de STATE_DIR, ver app/utils/estado.py
 _POLL_SECONDS = 15.0
 _SISTEMA = "Cuota de navegación"
 
@@ -88,20 +86,15 @@ def contar_cuotas_en_riesgo(db) -> int:
 
 
 def _load_offset() -> int:
-    try:
-        p = Path(_STATE_FILE)
-        if p.exists():
-            return json.loads(p.read_text()).get("offset", 0)
-    except Exception:
-        pass
-    return 0
+    datos = estado.leer_json(_STATE_FILE)
+    if not isinstance(datos, dict):
+        # Sin posicion previa se empieza al final: releer desde 0 imputaria todo el log historico de golpe.
+        return fin_del_log()
+    return int(datos.get("offset", 0))
 
 
 def _save_offset(offset: int) -> None:
-    try:
-        Path(_STATE_FILE).write_text(json.dumps({"offset": offset}))
-    except Exception:
-        pass
+    estado.guardar_json(_STATE_FILE, {"offset": offset})
 
 
 def proximo_reinicio(inicio: datetime, period: str) -> datetime:

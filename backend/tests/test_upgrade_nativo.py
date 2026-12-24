@@ -85,7 +85,7 @@ def test_nunca_se_modifica_a_si_mismo():
     propios pies al actualizar- se invoca DESPUÉS, como proceso nuevo, no
     con `source`, para no arrastrar el mismo problema un nivel más arriba."""
     contenido = _script()
-    pos_reset = contenido.index('git reset --hard --quiet "origin/$BRANCH"')
+    pos_reset = contenido.index('git reset --hard --quiet "$DESTINO"')
     pos_invocacion = contenido.index('bash "$INSTALL_DIR/install-nativo.sh"')
     assert pos_reset < pos_invocacion
     assert "source " not in contenido

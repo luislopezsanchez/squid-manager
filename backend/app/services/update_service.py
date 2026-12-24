@@ -337,6 +337,7 @@ def comprobar_actualizacion() -> dict:
             "last_checked_at": _iso(utcnow()),
             "local_commit": local[:7] if local else None,
             "remote_commit": remoto[:7] if remoto else None,
+            "remote_sha": remoto,  # SHA completo: la aprobacion lo fija (auditoria 2026-12-24, SUP-1)
             "update_available": bool(local and remoto and local != remoto),
             "commits": commits,
             "last_check_error": None,
@@ -386,8 +387,12 @@ def aprobar_actualizacion(admin_username: str, programado_para: datetime | None)
                 "en blanco para aplicar ahora mismo."
             )
 
+    check = estado.get("check") or {}
     estado["request"] = {
         "approved": True,
+        # Se aplica exactamente lo que se ofrecio, no lo que se suba a la rama entre la aprobacion y la hora
+        # programada (auditoria 2026-12-24, SUP-1).
+        "commit": check.get("remote_sha") if check.get("update_available") else None,
         "scheduled_at": _iso(programado_para or ahora),
         "requested_by": admin_username,
         "requested_at": _iso(ahora),

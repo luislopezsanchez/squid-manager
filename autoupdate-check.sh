@@ -63,8 +63,11 @@ LATIDO="$INSTALL_DIR/backend/.update_heartbeat"
 
 [ -f "$ESTADO" ] || exit 0  # nada corrio nunca una comprobacion: nada que hacer
 
-PY="$INSTALL_DIR/backend/.venv/bin/python3"
-[ -x "$PY" ] || PY="python3"
+# Interprete del sistema, propiedad de root: NUNCA el .venv del panel. Ese venv es del usuario de la aplicacion y
+# este script corre como root (temporizador y sudo): ejecutar su python3 le daria root a quien controle el panel
+# (auditoria 2026-12-24, DEP-1). Solo se usa la biblioteca estandar (json).
+PY="/usr/bin/python3"
+[ -x "$PY" ] || PY="$(command -v python3)"
 
 leer_campo() {
     # $1: ruta separada por puntos dentro del JSON (ej "apply.status")
@@ -146,6 +149,7 @@ consumir_request() {
 import json, os
 with open('$ESTADO', encoding='utf-8') as f:
     datos = json.load(f)
+datos.setdefault('apply', {})['target_commit'] = (datos.get('request') or {}).get('commit')
 datos['request'] = {'approved': False, 'scheduled_at': None, 'requested_by': None, 'requested_at': None}
 tmp = '$ESTADO.tmp'
 with open(tmp, 'w', encoding='utf-8') as f:
@@ -230,6 +234,9 @@ RAMA="$(git -C "$INSTALL_DIR" branch --show-current 2>/dev/null || echo main)"
 [ -n "$RAMA" ] || RAMA="main"
 
 log "Lanzando actualizacion aprobada (rama $RAMA)"
+# Commit aprobado (SUP-1), antes de consumir la orden; solo un SHA completo.
+COMMIT_OBJETIVO="$(leer_campo request.commit)"
+[[ "$COMMIT_OBJETIVO" =~ ^[0-9a-f]{40}$ ]] || COMMIT_OBJETIVO=""
 consumir_request
 escribir_apply "running" "" ""
 rm -f "$RESULTADO" "$RESULTADO.tmp"  # nunca leer un resultado de una corrida anterior
@@ -249,6 +256,6 @@ rm -f "$RESULTADO" "$RESULTADO.tmp"  # nunca leer un resultado de una corrida an
 # /root es el HOME correcto sin ninguna ambiguedad.
 systemd-run --unit="$UNIDAD" --collect --property=Type=oneshot \
     --setenv=INSTALL_DIR="$INSTALL_DIR" --setenv=BRANCH="$RAMA" --setenv=HOME=/root \
-    --setenv=SQUIDMGR_RESULT_FILE="$RESULTADO" \
+    --setenv=SQUIDMGR_RESULT_FILE="$RESULTADO" --setenv=TARGET_COMMIT="$COMMIT_OBJETIVO" \
     bash "$INSTALL_DIR/upgrade-nativo.sh" \
     || log "systemd-run fallo al lanzar la actualizacion"

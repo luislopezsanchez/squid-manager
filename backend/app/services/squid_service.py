@@ -496,7 +496,11 @@ def validate_squid_config(config_text: str) -> tuple[bool, str]:
     # saber que la configuracion nueva es correcta.
     candidate = Path(settings.SQUID_CONFIG_PATH).with_suffix(".conf.candidate")
     try:
-        candidate.write_text(config_text)
+        # 0640 como squid.conf: lleva login= del proxy padre y no debe quedar legible por todos.
+        candidate.unlink(missing_ok=True)
+        fd = os.open(candidate, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
+        with os.fdopen(fd, "w") as f:
+            f.write(config_text)
     except Exception as e:
         return False, f"No se pudo escribir la configuración candidata: {e}"
 
@@ -504,6 +508,8 @@ def validate_squid_config(config_text: str) -> tuple[bool, str]:
         exit_code, output = get_runtime().parse_config(str(candidate))
     except Exception as e:
         return False, f"Error ejecutando la validación: {e}"
+    finally:
+        candidate.unlink(missing_ok=True)
 
     # Quedarse con las lineas de error, que es lo accionable.
     errors = [
@@ -682,7 +688,13 @@ def _apply_squid_config(db) -> dict:
     # abajo) necesitan la misma fila unica, y antes cada una la volvia a
     # pedir por su cuenta.
     kerberos = db.query(KerberosConfig).first()
-    config_text = generate_squid_config(db, kerberos=kerberos)
+    from app.services.config_generator import ConfigInseguraError
+
+    try:
+        config_text = generate_squid_config(db, kerberos=kerberos)
+    except ConfigInseguraError as e:
+        mark_dirty()
+        return {"status": "error", "message": f"No se ha aplicado nada: {e}", "needs_restart": False}
     preview = config_text[:500] + ("..." if len(config_text) > 500 else "")
 
     # 0. Las ACLs respaldadas por archivo se escriben ANTES de validar -única

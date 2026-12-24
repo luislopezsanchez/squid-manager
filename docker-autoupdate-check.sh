@@ -90,7 +90,7 @@ if [ "$EN_CONTENEDOR" != "1" ] && [ -r "$PROJECT_DIR/.updater_alive" ]; then
     fi
 fi
 
-[ -f "$ESTADO" ] || exit 0  # el backend nunca escribio nada: nada que hacer
+[ -s "$ESTADO" ] || exit 0  # el backend nunca escribio nada (o el entrypoint lo dejo vacio): nada que hacer
 
 PY="$(command -v python3 || true)"
 if [ -z "$PY" ]; then
@@ -142,7 +142,7 @@ tmp = '$ESTADO.tmp'
 with open(tmp, 'w', encoding='utf-8') as f:
     json.dump(datos, f, ensure_ascii=False, indent=2)
     f.write('\n')
-os.replace(tmp, '$ESTADO')
+_st = os.stat('$ESTADO'); os.replace(tmp, '$ESTADO'); os.chown('$ESTADO', _st.st_uid, _st.st_gid)  # sigue siendo del backend
 "
 }
 
@@ -165,7 +165,7 @@ tmp = '$ESTADO.tmp'
 with open(tmp, 'w', encoding='utf-8') as f:
     json.dump(datos, f, ensure_ascii=False, indent=2)
     f.write('\n')
-os.replace(tmp, '$ESTADO')
+_st = os.stat('$ESTADO'); os.replace(tmp, '$ESTADO'); os.chown('$ESTADO', _st.st_uid, _st.st_gid)  # sigue siendo del backend
 "
 }
 
@@ -174,12 +174,13 @@ consumir_request() {
 import json, os
 with open('$ESTADO', encoding='utf-8') as f:
     datos = json.load(f)
+datos.setdefault('apply', {})['target_commit'] = (datos.get('request') or {}).get('commit')
 datos['request'] = {'approved': False, 'scheduled_at': None, 'requested_by': None, 'requested_at': None}
 tmp = '$ESTADO.tmp'
 with open(tmp, 'w', encoding='utf-8') as f:
     json.dump(datos, f, ensure_ascii=False, indent=2)
     f.write('\n')
-os.replace(tmp, '$ESTADO')
+_st = os.stat('$ESTADO'); os.replace(tmp, '$ESTADO'); os.chown('$ESTADO', _st.st_uid, _st.st_gid)  # sigue siendo del backend
 "
 }
 
@@ -212,7 +213,11 @@ aplicar_actualizacion() {
     SALIDA=0
     LOG_TMP="$(mktemp)"
     # 9>&-: el bloqueo (.update.lock) no se hereda a los procesos hijos.
-    if SQUIDMGR_UPGRADE_FOREGROUND=1 PROJECT_DIR="$PROJECT_DIR" BRANCH="$RAMA" SQUIDMGR_IN_UPDATER="$EN_CONTENEDOR" \
+    # Commit aprobado (SUP-1): solo un SHA completo; cualquier otra cosa se ignora y upgrade-docker.sh falla
+    # cerrado si el SHA no esta publicado en la rama.
+    COMMIT_OBJETIVO="$(leer_campo apply.target_commit)"
+    [[ "$COMMIT_OBJETIVO" =~ ^[0-9a-f]{40}$ ]] || COMMIT_OBJETIVO=""
+    if TARGET_COMMIT="$COMMIT_OBJETIVO" SQUIDMGR_UPGRADE_FOREGROUND=1 PROJECT_DIR="$PROJECT_DIR" BRANCH="$RAMA" SQUIDMGR_IN_UPDATER="$EN_CONTENEDOR" \
             bash "$SCRIPT_UPGRADE" >"$LOG_TMP" 2>&1 9>&-; then
         SALIDA=0
     else

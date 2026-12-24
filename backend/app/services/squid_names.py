@@ -62,6 +62,30 @@ def validate_name(name: str, kind: str = "ACL") -> str:
     return name
 
 
+# Usuario dentro de una ACL proxy_auth, de la allow-list o de una cuota: un único token de squid.conf. Sin
+# espacios ni control (partirían la línea), sin comillas (Squid leería un archivo), sin '-' ni '#' al inicio
+# (opción de la ACL o comentario). Más laxo que el de usuarios locales: los de LDAP llevan '@', '\' o tildes.
+USUARIO_ACL_PATTERN = re.compile(r"""^[^\s"'#\-\x00-\x1f\x7f][^\s"'\x00-\x1f\x7f]{0,254}$""")
+
+
+def es_usuario_acl(username) -> bool:
+    return isinstance(username, str) and bool(USUARIO_ACL_PATTERN.match(username))
+
+
+def validate_member_username(username, field: str = "nombre de usuario") -> str:
+    """Valida un usuario que acabará como token en squid.conf (miembro de grupo, LDAP, cuota)."""
+    username = username.strip() if isinstance(username, str) else ""
+    if not es_usuario_acl(username):
+        raise HTTPException(
+            400,
+            detail=(
+                f"El {field} «{username[:64]}» no es válido: sin espacios ni comillas, "
+                "y sin empezar por '-' o '#'."
+            ),
+        )
+    return username
+
+
 def validate_acl_type(acl_type: str) -> str:
     """Valida el tipo de ACL contra la lista de tipos admitidos."""
     acl_type = (acl_type or "").strip()
@@ -85,6 +109,14 @@ def validate_value(value: str, field: str = "valor") -> str:
         )
     if value.startswith("#"):
         raise HTTPException(400, detail=f"El {field} no puede empezar por '#'.")
+    return value
+
+
+def validate_acl_value(value: str, field: str = "valor") -> str:
+    """Valor de una ACL 'inline': una línea y sin comillas (entre comillas Squid lee un archivo del servidor)."""
+    value = validate_value(value, field)
+    if '"' in value or "'" in value:
+        raise HTTPException(400, detail="El valor de una ACL no puede llevar comillas.")
     return value
 
 

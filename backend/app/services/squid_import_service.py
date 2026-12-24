@@ -877,7 +877,7 @@ def _aplicar_usuarios(db, resultado, detalle) -> int:
     realm = realm_actual(db)
     n = 0
     for u in pendientes:
-        if not _re.match(r"^[A-Za-z0-9._-]{1,64}$", u.username):
+        if not _re.match(r"^[A-Za-z0-9._][A-Za-z0-9._-]{0,63}$", u.username):
             detalle["avisos"].append(f"El usuario «{u.username}» tiene caracteres no admitidos y no se importó.")
             continue
         if db.query(ProxyUser).filter(ProxyUser.username == u.username).first():

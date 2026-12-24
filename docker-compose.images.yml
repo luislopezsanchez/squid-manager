@@ -138,6 +138,8 @@ services:
       ACCESS_TOKEN_EXPIRE_MINUTES: ${TOKEN_EXPIRE:-480}
       SQUID_CONFIG_PATH: /etc/squid/squid.conf
       SQUID_CONTAINER_NAME: squidmgr-proxy
+      # Posiciones en el access.log de cuotas/syslog y contadores de red (auditoria 2026-12-24, DAT-1).
+      STATE_DIR: /var/lib/squidmanager
       DEBUG: ${DEBUG:-false}
       # Orígenes permitidos por CORS. Vacío = ninguno, que es lo correcto
       # cuando el frontend se sirve desde el mismo origen vía nginx.
@@ -160,6 +162,7 @@ services:
       DOCKER_HOST: tcp://docker-socket-proxy:2375
     volumes:
       - squid-config:/etc/squid
+      - backend-state:/var/lib/squidmanager
       - squid-spool:/var/spool/squid
       - squid-logs:/var/log/squid
       # El proyecto se monta en la MISMA ruta que tiene en el host. Compose
@@ -268,6 +271,7 @@ services:
 # ============================================
 volumes:
   pgdata:
+  backend-state:
   squid-config:
   squid-spool:
   squid-logs:

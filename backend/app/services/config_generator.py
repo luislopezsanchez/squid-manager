@@ -19,6 +19,7 @@ from app.models.delay_pool import DelayPool
 from app.models.ldap_config import LdapConfig
 from app.models.user_group import UserGroup, UserGroupMember
 from app.services.dns_service import parsear_lista
+from app.services.squid_names import NAME_PATTERN, es_usuario_acl
 
 TEMPLATE_DIR = Path(__file__).parent.parent / "templates"
 
@@ -86,6 +87,22 @@ def _puertos(valor) -> list[str]:
     return [t for t in (valor or "").split() if _PUERTO.match(t) and all(1 <= int(x) <= 65535 for x in t.split("-"))]
 
 
+class ConfigInseguraError(ValueError):
+    """Un valor de la BD partiría una línea de squid.conf: se aborta en vez de generar."""
+
+
+def _una_linea(valor):
+    """finalize de Jinja: segunda barrera tras los validadores de entrada (rutas, restauración,
+    importación). Ningún valor interpolado puede añadir una línea, sea cual sea su origen."""
+    if isinstance(valor, str) and re.search(r"[\r\n\x00]", valor):
+        raise ConfigInseguraError(
+            f"Un valor guardado contiene un salto de línea y no se puede escribir en squid.conf: {valor[:80]!r}")
+    return valor
+
+
+_EMAIL = re.compile(r"^[^@\s\"']+@[^@\s\"']+$")
+
+
 def generate_squid_config(db: Session, kerberos=None) -> str:
     """Genera el contenido del squid.conf desde la base de datos.
 
@@ -95,7 +112,7 @@ def generate_squid_config(db: Session, kerberos=None) -> str:
     Si no se pasa, se consulta aquí (compatible con los tests existentes).
     """
 
-    env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)), trim_blocks=True)
+    env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)), trim_blocks=True, finalize=_una_linea)
     template = env.get_template("squid.conf.j2")
 
     # defer(Acl.value): la plantilla solo lee `value` para una ACL 'inline'
@@ -131,6 +148,8 @@ def generate_squid_config(db: Session, kerberos=None) -> str:
 
     admin_por_defecto = db.query(Admin).filter(Admin.username == "admin").first()
     cache_mgr_email = (admin_por_defecto.email or "").strip() if admin_por_defecto else ""
+    if not _EMAIL.match(cache_mgr_email):
+        cache_mgr_email = ""
 
     groups = []
     groups_sin_bump = []
@@ -142,6 +161,8 @@ def generate_squid_config(db: Session, kerberos=None) -> str:
             else [
                 m.username
                 for m in db.query(UserGroupMember).filter(UserGroupMember.group_id == g.id).all()
+                # Un miembro que no es un único token seguro (comillas, '-' inicial...) se omite.
+                if es_usuario_acl(m.username)
             ]
         )
         ldap_group_name = getattr(g, "ldap_group_name", None)
@@ -244,8 +265,10 @@ def generate_squid_config(db: Session, kerberos=None) -> str:
 
     for rule in rules:
         names = rule.acl_names.split() if rule.acl_names else []
-        if not names:
+        if not names or rule.action not in ("allow", "deny"):
             continue
+        if re.search(r"[\r\n\x00]", rule.acl_names) or not all(NAME_PATTERN.match(n.lstrip("!")) for n in names):
+            raise ConfigInseguraError(f"La regla #{rule.id} tiene nombres de ACL inválidos: {rule.acl_names[:80]!r}")
 
         motivo_acl = None
         if rule.action == "deny":
