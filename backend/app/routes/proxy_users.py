@@ -35,7 +35,7 @@ from app.utils import utcnow, as_naive_utc
 
 router = APIRouter()
 
-USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9._][A-Za-z0-9._-]{0,63}$")
 
 
 def _validate_username(username: str) -> str:

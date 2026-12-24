@@ -28,7 +28,7 @@ MAX_FILAS = 5000
 MAX_FILAS_SEGUNDO_PLANO = 20000  # en segundo plano no hay un tiempo de espera de petición que respetar
 MAX_BYTES = 5 * 1024 * 1024
 
-USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9._][A-Za-z0-9._-]{0,63}$")
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 _ALIAS = {

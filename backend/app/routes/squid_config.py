@@ -314,7 +314,12 @@ def preview_config(
     _: Admin = Depends(get_current_admin),
 ):
     """Previsualiza el squid.conf que se generaría."""
-    config_text = generate_squid_config(db)
+    from app.services.config_generator import ConfigInseguraError
+
+    try:
+        config_text = generate_squid_config(db)
+    except ConfigInseguraError as e:
+        raise HTTPException(400, detail=str(e))
     # La vista previa la puede pedir cualquier rol: la contraseña del proxy padre (`login=usuario:clave`)
     # no sale nunca en claro.
     import re as _re

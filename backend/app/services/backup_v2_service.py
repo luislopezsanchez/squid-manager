@@ -353,7 +353,7 @@ def inspeccionar(paquete: Paquete) -> dict:
 # Restaurar
 # ---------------------------------------------------------------------------
 
-_USERNAME = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+_USERNAME = re.compile(r"^[A-Za-z0-9._][A-Za-z0-9._-]{0,63}$")
 
 
 def _validar_setting(clave: str, valor: str) -> str:
@@ -474,7 +474,8 @@ def _asignar(obj, modelo, ent: Entidad, fila: dict, secretos_fila: dict | None):
                 setattr(obj, k, _desde_json(cols[k], v))
 
 
-def restaurar(db, paquete: Paquete, modo: str = "combinar", simular: bool = True) -> Informe:
+def restaurar(db, paquete: Paquete, modo: str = "combinar", simular: bool = True,
+              restaurar_modulos: bool = False) -> Informe:
     """Aplica el paquete dentro de una transacción. Con `simular` se ejecuta todo
     y se deshace al final (no se escribe ningún archivo)."""
     from app.models.access_rule import AccessRule
@@ -483,6 +484,7 @@ def restaurar(db, paquete: Paquete, modo: str = "combinar", simular: bool = True
     from app.services import modules_service
     from app.services.squid_names import (
         known_acl_names, validate_acl_names, validate_acl_type, validate_name, validate_value,
+        validate_acl_value, validate_member_username,
     )
 
     if modo not in ("combinar", "reemplazar"):
@@ -512,7 +514,9 @@ def restaurar(db, paquete: Paquete, modo: str = "combinar", simular: bool = True
             if f.get("source") == "file":
                 f["value"] = None
             elif f.get("value"):
-                f["value"] = validate_value(f["value"])
+                f["value"] = validate_acl_value(f["value"])
+            if f.get("sync_url") and not str(f["sync_url"]).startswith("https://"):
+                raise BackupError(f"La ACL «{f['name']}» tiene una URL de sincronización que no es https.")
             filas.append(f)
 
         def aplicar_acl(obj, f, nuevo):
@@ -541,6 +545,7 @@ def restaurar(db, paquete: Paquete, modo: str = "combinar", simular: bool = True
         for f in cfg.get("user_groups", []):
             f = dict(f)
             f["name"] = validate_name(f["name"], "grupo")
+            f["members"] = [validate_member_username(u, "miembro de grupo") for u in f.get("members", [])]
             filas.append(f)
 
         def aplicar_grupo(obj, f, nuevo):
@@ -559,6 +564,8 @@ def restaurar(db, paquete: Paquete, modo: str = "combinar", simular: bool = True
         conocidos = known_acl_names(db)
         reglas = []
         for f in cfg.get("access_rules", []):
+            if f.get("action") not in ("allow", "deny"):
+                raise BackupError(f"Acción de regla inválida: «{str(f.get('action'))[:20]}».")
             reglas.append((f, validate_acl_names(f["acl_names"], conocidos)))
         from collections import Counter
         actuales = Counter((r.action, r.acl_names) for r in db.query(AccessRule).all())
@@ -610,6 +617,14 @@ def restaurar(db, paquete: Paquete, modo: str = "combinar", simular: bool = True
                 "restablécelas en Usuarios. (Para conservarlas, crea el backup con una contraseña de protección.)")
 
         # 6) Resto de listas por clave natural
+        for f in cfg.get("ldap_users", []) + cfg.get("navigation_quotas", []):
+            f["username"] = validate_member_username(f.get("username"), "usuario")
+        for f in cfg.get("group_quotas", []):
+            f["group_name"] = validate_name(f.get("group_name"), "grupo")
+        for f in cfg.get("monitored_nodes", []):
+            url = str(f.get("url") or "")
+            if not url.startswith(("http://", "https://")) or re.search(r"[\s\x00-\x1f]", url):
+                raise BackupError("URL de nodo no válida en el backup.")
         for nombre in ("ldap_users", "navigation_quotas", "group_quotas", "monitored_nodes"):
             ent = por_nombre[nombre]
             _sincronizar_lista(db, ent, cfg.get(nombre, []), informe, modo,
@@ -624,6 +639,9 @@ def restaurar(db, paquete: Paquete, modo: str = "combinar", simular: bool = True
         for f in cfg.get("delay_pools", []):
             f = dict(f)
             f["parameters"] = validate_value(f["parameters"], field="parámetros del delay pool")
+            for campo in ("acl_name", "acl_names"):
+                if f.get(campo):
+                    f[campo] = validate_acl_names(f[campo], conocidos)
             nuevos.append(f)
         cuenta_nuevos = Counter(firma(f) for f in nuevos)
         if modo == "reemplazar":
@@ -666,8 +684,10 @@ def restaurar(db, paquete: Paquete, modo: str = "combinar", simular: bool = True
             if ent.secretas and not (sec.get(nombre) or {}).get("_") and paquete.manifest.get("contiene_secretos") is False:
                 informe.avisos.append(f"«{NOMBRES_AMIGABLES[nombre]}»: el backup no trae sus credenciales; revísalas en su pantalla.")
 
-        # 9) Módulos
-        for clave, activo in (cfg.get("modulos") or {}).items():
+        # 9) Módulos: solo los cambia un superadmin (igual que PUT /modules)
+        if cfg.get("modulos") and not restaurar_modulos:
+            informe.avisos.append("Los módulos del backup no se restauraron: solo un superadmin puede cambiarlos.")
+        for clave, activo in ((cfg.get("modulos") or {}) if restaurar_modulos else {}).items():
             if clave in modules_service.MODULOS:
                 modules_service.set_enabled(db, clave, bool(activo))
                 informe.cuenta("modulos", "actualizar")
