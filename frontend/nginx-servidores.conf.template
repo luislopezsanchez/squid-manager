@@ -6,11 +6,13 @@ map "${PANEL_HSTS}:$scheme" $hsts {
     default   "";
 }
 
-# Con WEB_HTTP_REDIRECT=1 todo el HTTP se redirige a HTTPS, salvo /health (lo consulta el healthcheck local).
-map "${WEB_HTTP_REDIRECT}:$uri" $redirigir_https {
-    "1:/health" 0;
-    "~^1:"      1;
-    default     0;
+# Con WEB_HTTP_REDIRECT=1 todo el HTTP se redirige a HTTPS, salvo /health y lo que pide el propio contenedor (el
+# healthcheck): los clientes de fuera nunca llegan desde 127.0.0.1.
+map "$remote_addr:${WEB_HTTP_REDIRECT}:$uri" $redirigir_https {
+    "~^127\.0\.0\.1:" 0;
+    "~:1:/health$"    0;
+    "~:1:"           1;
+    default          0;
 }
 
 server {

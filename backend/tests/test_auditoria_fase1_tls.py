@@ -11,7 +11,8 @@ FRONT = RAIZ / "frontend"
 def test_nginx_tiene_servidor_https_y_redireccion_salvo_health():
     t = (FRONT / "nginx-servidores.conf.template").read_text(encoding="utf-8")
     assert "listen 443 ssl;" in t and "ssl_protocols TLSv1.2 TLSv1.3;" in t
-    assert '"1:/health" 0;' in t and "return 301 https://$host:${WEB_TLS_PORT}$request_uri;" in t
+    assert '"~:1:/health$"    0;' in t and "return 301 https://$host:${WEB_TLS_PORT}$request_uri;" in t
+    assert '"~^127\\.0\\.0\\.1:" 0;' in t  # el healthcheck del contenedor no se redirige
     assert t.count("include /etc/nginx/panel.conf;") == 2
     # HSTS solo por HTTPS y con PANEL_HSTS=1 (con el autofirmado dejaria el panel inaccesible)
     assert '"1:https" "max-age=31536000";' in t
