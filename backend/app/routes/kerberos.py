@@ -16,7 +16,7 @@ from app.database import get_db
 from app.models.admin import Admin
 from app.models.audit_log import AuditLog
 from app.models.kerberos_config import KerberosConfig
-from app.services.auth_service import get_current_admin, require_writer
+from app.services.auth_service import get_current_admin, require_writer, require_superadmin
 from app.services.config_state import mark_dirty
 from app.services.kerberos_service import validar_keytab
 from app.services.squid_names import validate_value
@@ -91,7 +91,7 @@ def get_config(
 def update_config(
     data: KerberosConfigIn,
     db: Session = Depends(get_db),
-    current_admin: Admin = Depends(require_writer),
+    current_admin: Admin = Depends(require_superadmin),
 ):
     """Guarda realm y FQDN. El keytab se sube aparte, en /keytab.
 
@@ -240,7 +240,7 @@ def get_ad_setup_script(
 async def upload_keytab(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_admin: Admin = Depends(require_writer),
+    current_admin: Admin = Depends(require_superadmin),
 ):
     """Sube el archivo .keytab generado por el administrador del AD del cliente.
 
@@ -277,7 +277,7 @@ async def upload_keytab(
 @router.delete("/keytab")
 def delete_keytab(
     db: Session = Depends(get_db),
-    current_admin: Admin = Depends(require_writer),
+    current_admin: Admin = Depends(require_superadmin),
 ):
     """Quita el keytab actual. Kerberos deja de ofrecerse al aplicar cambios."""
     config = _obtener_o_crear(db)

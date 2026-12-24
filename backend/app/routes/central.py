@@ -17,7 +17,7 @@ from app.models.audit_log import AuditLog
 from app.models.monitored_node import MonitoredNode
 from app.models.central_config import CentralMonitorConfig
 from app.models.squid_settings import SquidSetting
-from app.services.auth_service import get_current_admin, require_writer
+from app.services.auth_service import get_current_admin, require_writer, require_superadmin
 from app.services.central_monitor_service import (
     probar_nodo, sincronizar_configuracion,
     consultar_arbol_de_todos, consultar_detalle_nodo, consultar_detalle_relay,
@@ -174,7 +174,7 @@ def get_config(
 def update_config(
     data: CentralConfigIn,
     db: Session = Depends(get_db),
-    current_admin: Admin = Depends(require_writer),
+    current_admin: Admin = Depends(require_superadmin),
 ):
     config = _obtener_o_crear_config(db)
     config.enabled = data.enabled
@@ -208,7 +208,7 @@ def list_nodes(
 def create_node(
     data: NodeCreate,
     db: Session = Depends(get_db),
-    current_admin: Admin = Depends(require_writer),
+    current_admin: Admin = Depends(require_superadmin),
 ):
     _requerir_habilitado(db)
     tipo = _validar_tipo(data.tipo)
@@ -241,7 +241,7 @@ def update_node(
     node_id: int,
     data: NodeUpdate,
     db: Session = Depends(get_db),
-    current_admin: Admin = Depends(require_writer),
+    current_admin: Admin = Depends(require_superadmin),
 ):
     _requerir_habilitado(db)
     node = db.query(MonitoredNode).filter(MonitoredNode.id == node_id).first()
@@ -282,7 +282,7 @@ def update_node(
 def delete_node(
     node_id: int,
     db: Session = Depends(get_db),
-    current_admin: Admin = Depends(require_writer),
+    current_admin: Admin = Depends(require_superadmin),
 ):
     _requerir_habilitado(db)
     node = db.query(MonitoredNode).filter(MonitoredNode.id == node_id).first()
@@ -301,7 +301,7 @@ def delete_node(
 def test_node(
     data: NodeTest,
     db: Session = Depends(get_db),
-    _: Admin = Depends(require_writer),
+    _: Admin = Depends(require_superadmin),
 ):
     """Prueba login + dashboard contra un nodo sin necesidad de guardarlo
     antes -mismo patrón que POST /api/ldap/test. También chequea si ese

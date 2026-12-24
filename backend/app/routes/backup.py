@@ -23,7 +23,7 @@ from app.models.ldap_user import LdapUser
 from app.models.monitored_node import MonitoredNode
 from app.models.user_group import UserGroup, UserGroupMember
 from app.models.audit_log import AuditLog
-from app.services.auth_service import require_writer
+from app.services.auth_service import require_writer, require_superadmin
 from app.services.config_state import mark_dirty
 from app.services.squid_names import (
     validate_name, validate_acl_type, validate_value, validate_acl_names,
@@ -200,7 +200,7 @@ def export_backup(
 async def restore_backup(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    admin: Admin = Depends(require_writer),
+    admin: Admin = Depends(require_superadmin),
 ):
     """Restaurar configuración desde un archivo JSON de backup de SquidManager (formato heredado, OBSOLETO: se mantiene para
     poder restaurar copias antiguas; las nuevas deben hacerse con el formato v2 `/export-v2` y `/restore-v2`)."""
@@ -519,7 +519,7 @@ class ExportRequest(BaseModel):
 def export_backup_v2(
     data: ExportRequest,
     db: Session = Depends(get_db),
-    admin: Admin = Depends(require_writer),
+    admin: Admin = Depends(require_superadmin),
 ):
     """Crea un backup `.smbackup` completo de la configuración. Con `contrasena`
     incluye también las credenciales (cifradas); sin ella, ningún secreto."""
@@ -546,7 +546,7 @@ async def restore_backup_v2(
     simular: bool = Form(True),
     aplicar: bool = Form(False),
     db: Session = Depends(get_db),
-    admin: Admin = Depends(require_writer),
+    admin: Admin = Depends(require_superadmin),
 ):
     """Restaura un `.smbackup`. `simular=true` (por defecto) valida todo y devuelve
     el informe de lo que pasaría SIN tocar nada; con `simular=false` lo aplica,
@@ -762,7 +762,7 @@ async def analyze_squid_conf(
     files: list[UploadFile] = File(...),
     principal: str | None = Form(None),
     db: Session = Depends(get_db),
-    admin: Admin = Depends(require_writer),
+    admin: Admin = Depends(require_superadmin),
 ):
     """Analiza un Squid tradicional SIN escribir nada en la base de datos.
 
@@ -878,7 +878,7 @@ def apply_squid_import(
     importar_usuarios: bool = Form(True),
     importar_dns: bool = Form(True),
     db: Session = Depends(get_db),
-    admin: Admin = Depends(require_writer),
+    admin: Admin = Depends(require_superadmin),
 ):
     """Aplica un análisis previo (por su token de /analyze-squid-conf).
 

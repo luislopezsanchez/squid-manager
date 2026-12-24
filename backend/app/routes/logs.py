@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.admin import Admin
 from app.models.audit_log import AuditLog
-from app.services.auth_service import get_current_admin, require_writer
+from app.services.auth_service import get_current_admin, require_superadmin
 from app.services.log_service import get_logs, get_log_stats, get_recent_entries
 from app.services.historical_log_service import (
     list_months, get_month_index, get_historical_entries, iter_historical_lines,
@@ -191,7 +191,7 @@ async def historical_month_summary(
 async def historical_delete(
     year: int, month: int,
     db: Session = Depends(get_db),
-    current_admin: Admin = Depends(require_writer),
+    current_admin: Admin = Depends(require_superadmin),
 ):
     """Borra un mes histórico entero -irreversible, por eso require_writer
     (un viewer no puede) y queda en Auditoría: es historial de navegación

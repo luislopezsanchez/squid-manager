@@ -58,7 +58,9 @@ def _trusted_proxy_ips() -> set[str]:
     global _trusted_cache
     now = time.time()
     cached_at, ips = _trusted_cache
-    if now - cached_at < _TRUSTED_PROXY_TTL and ips:
+    # Un resultado vacio (nombre que no resuelve) tambien se guarda, con TTL corto: antes se reintentaba en CADA
+    # peticion y getaddrinfo bloqueaba el event loop ~1 s por peticion mientras el frontend no resolvia.
+    if now - cached_at < (_TRUSTED_PROXY_TTL if ips else 5):
         return ips
 
     resolved: set[str] = set()
