@@ -1,3 +1,4 @@
+import asyncio
 """Límite de intentos de login por cuenta: no debe poder usarse para negar
 el acceso al admin real.
 
@@ -20,6 +21,17 @@ from app.middleware import (
     LOGIN_MAX_PER_USER,
 )
 from app.routes.auth import login as login_route
+
+
+async def _sin_esperar(_s):
+    return None
+
+
+def _anotar(lista):
+    async def esperar(s):
+        lista.append(s)
+    return esperar
+
 
 
 @pytest.fixture(autouse=True)
@@ -52,16 +64,14 @@ def _ejecutar_login(username: str, password: str, admin_service, monkeypatch):
     monkeypatch.setattr("app.routes.auth.modules_service.is_enabled", lambda *_a, **_k: True)
     monkeypatch.setattr("app.routes.auth.authenticate_proxy_user", lambda *_a, **_k: None)
     # Sin esperas reales ni base de datos: el retraso creciente y el aviso se verifican en test_endurecimiento_acceso.py.
-    monkeypatch.setattr("app.routes.auth.time.sleep", lambda _s: None)
+    monkeypatch.setattr("app.routes.auth._esperar", _sin_esperar)
     monkeypatch.setattr("app.routes.auth.queue_notification", lambda *_a, **_k: None)
     form = _FormDataFalso(username, password)
-    # login() es sync desde que las rutas de solo trabajo bloqueante dejaron
-    # de declararse async def (ver metrics.py y el resto de app/routes/):
-    # se llama directo, sin asyncio.run().
+    # login() es async (ACC-2): la base de datos y bcrypt van al pool de hilos y la espera es asyncio.
     from types import SimpleNamespace
     from fastapi import BackgroundTasks
     peticion = SimpleNamespace(client=SimpleNamespace(host="203.0.113.7"), headers={})
-    return login_route(request=peticion, background_tasks=BackgroundTasks(), form_data=form, db=_DBFalsa())
+    return asyncio.run(login_route(request=peticion, background_tasks=BackgroundTasks(), form_data=form, db=_DBFalsa()))
 
 
 # --- El núcleo del bug: contraseña correcta nunca debe bloquearse ----------

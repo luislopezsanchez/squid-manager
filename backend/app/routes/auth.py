@@ -1,8 +1,9 @@
 """Rutas de autenticación del admin."""
 
-import time
+import asyncio
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -25,13 +26,34 @@ from app.utils import utcnow
 router = APIRouter()
 
 
+_esperar = asyncio.sleep  # nombre propio: las pruebas lo sustituyen sin tocar asyncio
+
+
+class _LoginFallido(Exception):
+    def __init__(self, demora: float, error: HTTPException):
+        self.demora, self.error = demora, error
+
+
 @router.post("/login", response_model=Token)
-def login(
+async def login(
     request: Request,
     background_tasks: BackgroundTasks,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
+    """La parte de base de datos y bcrypt corre en el pool de hilos; el retraso por intentos fallidos se espera
+    con asyncio.sleep, sin ocupar un hilo (auditoria 2026-12-24, ACC-2: con time.sleep de hasta 8 s, unas 30 IP
+    tecleando mal bastaban para agotar el pool que comparten todas las rutas)."""
+    try:
+        return await run_in_threadpool(_login, request, background_tasks, form_data, db)
+    except _LoginFallido as f:
+        if f.demora:
+            await _esperar(f.demora)
+        raise f.error
+
+
+def _login(request: Request, background_tasks: BackgroundTasks, form_data: OAuth2PasswordRequestForm,
+           db: Session):
     """Login del administrador. Devuelve un JWT.
 
     El límite de intentos por cuenta se comprueba DESPUÉS de validar la
@@ -76,24 +98,22 @@ def login(
             )
         # Retraso creciente en la respuesta (no bloquea las contraseñas correctas).
         demora = login_failure_delay(intentos)
-        if demora:
-            time.sleep(demora)
         db.add(AuditLog(
             admin_id=None, admin_username=form_data.username,
             action="login_failed", entity="admin",
         ))
         db.commit()
         if excedido:
-            raise HTTPException(
+            raise _LoginFallido(demora, HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="Demasiados intentos fallidos para esta cuenta. Espera un minuto.",
                 headers={"Retry-After": "60"},
-            )
-        raise HTTPException(
+            ))
+        raise _LoginFallido(demora, HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuario o contraseña incorrectos",
             headers={"WWW-Authenticate": "Bearer"},
-        )
+        ))
 
     admin.last_login = utcnow()
     db.add(AuditLog(
