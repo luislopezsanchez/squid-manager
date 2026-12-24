@@ -96,7 +96,7 @@ login() {
         | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("access_token",""),d.get("must_change_password",False))'
 }
 for _ in $(seq 1 30); do curl -ksS -o /dev/null "https://127.0.0.1:${WEB_TLS_PORT}/health" 2>/dev/null && break; sleep 2; done
-read -r TOKEN CAMBIAR < <(login "$CLAVE_ADMIN")
+read -r TOKEN CAMBIAR < <(login "$CLAVE_ADMIN") || true
 if [ -z "$TOKEN" ]; then
     curl -ksv -X POST "$API/auth/login" -d username=admin --data-urlencode "password=$CLAVE_ADMIN" 2>&1 | grep -vi 'password' | tail -25
     docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}'
