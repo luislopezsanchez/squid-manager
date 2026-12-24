@@ -173,7 +173,17 @@ if ! git show-ref --verify --quiet "refs/remotes/origin/$BRANCH"; then
 fi
 
 g checkout --quiet "$BRANCH"
-g reset --hard --quiet "origin/$BRANCH"
+# Auditoria 2026-12-24 (SUP-1): la actualizacion aprobada en el panel aplica EXACTAMENTE el commit que se
+# ofrecio (TARGET_COMMIT), no lo que haya en la rama al momento de aplicar, y ese commit tiene que estar
+# publicado en la rama. Sin TARGET_COMMIT (invocacion a mano) se sigue la punta de la rama, como siempre.
+DESTINO="origin/$BRANCH"
+if [ -n "${TARGET_COMMIT:-}" ]; then
+    if ! [[ "$TARGET_COMMIT" =~ ^[0-9a-f]{40}$ ]] || ! g merge-base --is-ancestor "$TARGET_COMMIT" "origin/$BRANCH" 2>/dev/null; then
+        echo "ERROR: el commit aprobado ($TARGET_COMMIT) no pertenece a origin/$BRANCH; no se actualiza." >&2; exit 1
+    fi
+    DESTINO="$TARGET_COMMIT"
+fi
+g reset --hard --quiet "$DESTINO"
 echo "Codigo actualizado a $(git log --oneline -1)"
 
 # El `git reset --hard` de arriba acaba de sobrescribir ESTE MISMO archivo en

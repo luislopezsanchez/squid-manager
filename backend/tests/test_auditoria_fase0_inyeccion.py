@@ -8,7 +8,16 @@ from app.models.user_group import UserGroup, UserGroupMember
 from app.services import backup_v2_service as b2
 from app.services.config_generator import ConfigInseguraError, generate_squid_config
 from app.services.squid_names import es_usuario_acl
-from tests.test_backup_con_base import _backup, _db_vacia, _restaurar, _sembrar, db  # noqa: F401
+from app.routes import backup as bk
+from tests.test_backup_con_base import _backup, _db_vacia, _restaurar, _sembrar
+
+
+@pytest.fixture
+def db(monkeypatch):
+    sesion = _db_vacia()
+    monkeypatch.setattr(bk, "mark_dirty", lambda: None)
+    yield sesion
+    sesion.close()
 
 INYECCION = "a\nhttp_access allow all"
 
