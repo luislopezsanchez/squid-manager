@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
+from app.utils.secretos import MENSAJE, falta_reescribir
 from app.database import get_db
 from app.models.admin import Admin
 from app.models.audit_log import AuditLog
@@ -164,6 +165,9 @@ def update_config(
     if motivo:
         raise HTTPException(400, motivo)
     xmpp_clave_cambio = bool(data.xmpp_password)
+    if falta_reescribir(bool(config.xmpp_password), xmpp_clave_cambio, (config.xmpp_host, config.xmpp_port, config.xmpp_jid),
+                        (data.xmpp_host, data.xmpp_port, data.xmpp_jid)):
+        raise HTTPException(400, MENSAJE.format(que="la contraseña XMPP"))
     config.xmpp_enabled = data.xmpp_enabled
     config.xmpp_host = (data.xmpp_host or "").strip() or None
     config.xmpp_port = data.xmpp_port
@@ -297,6 +301,9 @@ def test_xmpp_endpoint(
     tmp.xmpp_host = host
     tmp.xmpp_port = _o(data.xmpp_port, saved.xmpp_port) or 5222
     tmp.xmpp_jid = jid
+    if falta_reescribir(bool(saved.xmpp_password), bool(data.xmpp_password),
+                        (saved.xmpp_host, saved.xmpp_port or 5222, saved.xmpp_jid), (host, tmp.xmpp_port, jid)):
+        return {"ok": False, "message": MENSAJE.format(que="la contraseña XMPP")}
     tmp.xmpp_password = _o(data.xmpp_password, saved.xmpp_password)
     tmp.xmpp_encryption = _o(data.xmpp_encryption, saved.xmpp_encryption) or "starttls"
     tmp.xmpp_verify_cert = saved.xmpp_verify_cert if data.xmpp_verify_cert is None else data.xmpp_verify_cert

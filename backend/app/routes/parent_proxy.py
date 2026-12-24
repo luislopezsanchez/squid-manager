@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.utils.secretos import MENSAJE, falta_reescribir
 from app.database import get_db
 from app.models.admin import Admin
 from app.models.audit_log import AuditLog
@@ -149,6 +150,9 @@ def update_config(
         return {"status": "error", "message": e.detail}
 
     config = _obtener_o_crear(db)
+    if falta_reescribir(bool(config.password), bool(data.password and data.password != MARCADOR),
+                        (config.host, config.port, config.username), (data.host, data.port, data.username)) and data.username:
+        return {"status": "error", "message": MENSAJE.format(que="la contraseña del proxy padre")}
     config.enabled = data.enabled
     config.host = (data.host or "").strip() or None
     config.port = data.port
@@ -201,6 +205,9 @@ def test_config(
     if password == MARCADOR:
         guardada = db.query(ParentProxy).first()
         password = guardada.password if guardada else None
+        if guardada and falta_reescribir(bool(password), False, (guardada.host, guardada.port, guardada.username),
+                                         (data.host, data.port, data.username)):
+            raise HTTPException(400, detail=MENSAJE.format(que="la contraseña del proxy padre"))
 
     ok, mensaje = probar_padre(
         host=data.host,

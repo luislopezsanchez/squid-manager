@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
+from app.utils.secretos import MENSAJE, falta_reescribir
 from app.database import get_db
 from app.models.admin import Admin
 from app.models.audit_log import AuditLog
@@ -257,6 +258,11 @@ def update_node(
             # SquidManager anterior, no se queda una credencial vieja sin uso.
             node.username = None
             node.password = None
+    clave_nueva = data.password is not None and data.password != _MASCARA
+    if falta_reescribir(bool(node.password), clave_nueva, (node.url, node.username),
+                        (data.url if data.url is not None else node.url,
+                         data.username.strip() if data.username is not None else node.username)):
+        raise HTTPException(400, detail=MENSAJE.format(que="la contraseña del nodo"))
     if data.url is not None:
         node.url = _validar_url(data.url)
     if data.username is not None:
