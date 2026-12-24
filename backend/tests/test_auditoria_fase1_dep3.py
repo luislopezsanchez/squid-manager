@@ -17,7 +17,7 @@ SQUID = "squidmgr-proxy"
 def _permitido(metodo: str, ruta: str) -> bool:
     """Emula las reglas `http-request allow` de docker/socket-proxy.cfg.template."""
     t = (RAIZ / "docker" / "socket-proxy.cfg.template").read_text(encoding="utf-8")
-    acls = {n: re.compile(rx.strip('"').replace("${SQUID_CONTAINER}", SQUID), re.I)
+    acls = {n: re.compile(rx.replace('"${SQUID_CONTAINER}"', SQUID), re.I)
             for n, rx in re.findall(r"^\s*acl (\w+) path,url_dec -m reg -i (\S+)$", t, re.M)}
     for met, acl in re.findall(r"^\s*http-request allow if METH_(\w+) (\w+)$", t, re.M):
         if met == metodo and acls[acl].search(ruta):

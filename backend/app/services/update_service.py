@@ -501,7 +501,7 @@ def solicitar_puerto_proxy(puerto: str, forzar: bool) -> tuple[bool, str]:
     estado = leer_estado()
     actual = estado["proxy_port"]
     if actual.get("port") == puerto and (actual.get("status") == "pending" or (actual.get("status") == "ok" and not forzar)):
-        return True, f"Puerto {puerto}: ya solicitado al servicio de actualizacion"
+        return True, f"Puerto {puerto}: pendiente, lo aplica el servicio de actualizacion en unos segundos"
     estado["proxy_port"] = {"port": puerto, "status": "pending", "requested_at": _iso(utcnow()),
                             "finished_at": None, "message": None}
     _escribir_estado(estado)

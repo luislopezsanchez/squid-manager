@@ -32,8 +32,8 @@ backend dockerbackend
 frontend dockerfrontend
     bind ${BIND_CONFIG}
     acl ver path,url_dec -m reg -i ^(/v[0-9.]+)?/(_ping|version)$
-    acl squid_leer path,url_dec -m reg -i "^(/v[0-9.]+)?/containers/${SQUID_CONTAINER}/json$"
-    acl squid_accion path,url_dec -m reg -i "^(/v[0-9.]+)?/containers/${SQUID_CONTAINER}/(exec|restart|start|stop)$"
+    acl squid_leer path,url_dec -m reg -i ^(/v[0-9.]+)?/containers/"${SQUID_CONTAINER}"/json$
+    acl squid_accion path,url_dec -m reg -i ^(/v[0-9.]+)?/containers/"${SQUID_CONTAINER}"/(exec|restart|start|stop)$
     acl exec_id path,url_dec -m reg -i ^(/v[0-9.]+)?/exec/[0-9a-f]{64}/(start|json)$
     http-request allow if METH_GET ver
     http-request allow if METH_HEAD ver
