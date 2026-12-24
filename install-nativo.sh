@@ -301,8 +301,20 @@ else
     NODE_MAJOR="$(node -v 2>/dev/null | sed 's/^v//' | cut -d. -f1 || echo 0)"
     if [ "${NODE_MAJOR:-0}" -lt 18 ]; then
         warn "Node ${NODE_MAJOR:-ausente} es demasiado antiguo o no se pudo instalar desde el repo de la distro; instalando Node 20 desde NodeSource."
-        curl -fsSL https://deb.nodesource.com/setup_20.x | bash - >/dev/null 2>&1 \
-            || fail "No se pudo anadir el repositorio de Node 20."
+        # Sin "curl | bash" (auditoria 2026-12-24, DEP-6): se anade el repositorio a mano y solo si la clave
+        # descargada es la de NodeSource (huella fijada aqui); apt verifica despues cada paquete con ella.
+        _NS_HUELLA="6F71F525282841EEDAF851B42F59B5F99B1BE0B4"
+        _NS_CLAVE="$(mktemp)"
+        curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o "$_NS_CLAVE" \
+            || fail "No se pudo descargar la clave del repositorio de Node 20."
+        gpg --show-keys --with-colons "$_NS_CLAVE" 2>/dev/null | grep -q "^fpr:::::::::${_NS_HUELLA}:" \
+            || fail "La clave descargada de NodeSource no es la esperada (${_NS_HUELLA}): no se anade el repositorio."
+        install -d -m 755 /usr/share/keyrings
+        gpg --dearmor <"$_NS_CLAVE" >/usr/share/keyrings/nodesource.gpg && chmod 644 /usr/share/keyrings/nodesource.gpg
+        rm -f "$_NS_CLAVE"
+        echo "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" \
+            >/etc/apt/sources.list.d/nodesource.list
+        apt-get update -qq >/dev/null 2>&1 || fail "No se pudo anadir el repositorio de Node 20."
         apt-get install -y -qq nodejs >/dev/null || fail "No se pudo instalar Node 20."
     fi
 fi
@@ -822,7 +834,7 @@ if [ -z "${CONTACT_EMAIL+x}" ]; then
     if [ -f "$_ENV_PREVIO" ] && grep -q "^CONTACT_EMAIL=" "$_ENV_PREVIO"; then
         CONTACT_EMAIL="$(grep -m1 "^CONTACT_EMAIL=" "$_ENV_PREVIO" | cut -d= -f2-)"
     else
-        CONTACT_EMAIL="networkingenier@gmail.com"
+        CONTACT_EMAIL=""  # instalacion nueva: no se envia a nadie (auditoria 2026-12-24, PRI-1)
     fi
 fi
 
@@ -889,7 +901,15 @@ ok "Unidad systemd creada"
 # ============================================
 paso "9. Compilando el panel web"
 
-cd "$INSTALL_DIR/frontend"
+# Auditoria 2026-12-24 (DEP-6): npm ejecuta scripts de cientos de paquetes de terceros, asi que la compilacion
+# corre como "nobody" en una copia temporal (sin acceso a la instalacion ni al .env) y con "npm ci" (exactamente lo
+# fijado en package-lock.json, con sus hashes). Solo el dist/ resultante vuelve, como root.
+_BUILD_DIR="$(mktemp -d)"
+cp -a "$INSTALL_DIR/frontend/." "$_BUILD_DIR/"
+rm -rf "$_BUILD_DIR/node_modules" "$_BUILD_DIR/dist"
+chown -R nobody:"$(id -gn nobody)" "$_BUILD_DIR"
+COMO_NOBODY=(runuser -u nobody -- env HOME="$_BUILD_DIR" npm_config_cache="$_BUILD_DIR/.npm-cache")
+cd "$_BUILD_DIR"
 # npm 9 (el que trae Ubuntu 24.04) NO envia las credenciales de un proxy con usuario y clave
 # (responde 407 aunque curl y pip si funcionen con la misma URL: comprobado con un proxy
 # autenticado). Con ese caso se usa una copia de npm 10, bajada con curl, solo para compilar.
@@ -899,20 +919,29 @@ if [[ "${https_proxy:-${HTTPS_PROXY:-}}" == *@* ]]; then
     if [ "${_NPM_MAYOR:-0}" -lt 10 ]; then
         info "npm $(npm --version) no envia las credenciales del proxy: se usa una copia de npm 10 solo para compilar el panel."
         _NPM10_DIR="$(mktemp -d)"
+        # Integridad publicada por el registro para npm 10.9.2, fijada aqui (DEP-6).
+        _NPM10_SHA512="iriPEPIkoMYUy3F6f3wwSZAU93E0Eg6cHwIR6jzzOXWSy+SD/rOODEs74cVONHKSx2obXtuUoyidVEhISrisgQ=="
         if curl -fsSL -o "$_NPM10_DIR/npm.tgz" https://registry.npmjs.org/npm/-/npm-10.9.2.tgz \
+           && [ "$(openssl dgst -sha512 -binary "$_NPM10_DIR/npm.tgz" | base64 -w0)" = "$_NPM10_SHA512" ] \
            && tar xzf "$_NPM10_DIR/npm.tgz" -C "$_NPM10_DIR" && [ -f "$_NPM10_DIR/package/bin/npm-cli.js" ]; then
+            chmod -R a+rX "$_NPM10_DIR"
             NPM_CMD=(node "$_NPM10_DIR/package/bin/npm-cli.js")
         else
-            warn "No se pudo bajar npm 10 por el proxy; se intenta con el npm del sistema."
+            warn "No se pudo bajar (o verificar) npm 10 por el proxy; se intenta con el npm del sistema."
         fi
     fi
 fi
 _NPM_LOG="$(mktemp)"
-"${NPM_CMD[@]}" install --silent --no-audit --no-fund >"$_NPM_LOG" 2>&1 \
-    || { tail -n 8 "$_NPM_LOG" >&2; fail "npm install fallo. Si el servidor sale por un proxy, revisa /etc/squidmanager/proxy.env (docs/instalacion-tras-proxy.md)."; }
-"${NPM_CMD[@]}" run build >"$_NPM_LOG" 2>&1 || { tail -n 8 "$_NPM_LOG" >&2; fail "La compilacion del frontend fallo."; }
+"${COMO_NOBODY[@]}" "${NPM_CMD[@]}" ci --silent --no-audit --no-fund >"$_NPM_LOG" 2>&1 \
+    || { tail -n 8 "$_NPM_LOG" >&2; fail "npm ci fallo. Si el servidor sale por un proxy, revisa /etc/squidmanager/proxy.env (docs/instalacion-tras-proxy.md)."; }
+"${COMO_NOBODY[@]}" "${NPM_CMD[@]}" run build >"$_NPM_LOG" 2>&1 || { tail -n 8 "$_NPM_LOG" >&2; fail "La compilacion del frontend fallo."; }
 rm -f "$_NPM_LOG"
 [ -f dist/index.html ] || fail "La compilacion no genero dist/index.html."
+rm -rf "$INSTALL_DIR/frontend/dist"
+cp -r dist "$INSTALL_DIR/frontend/dist"
+chown -R root:root "$INSTALL_DIR/frontend/dist"
+cd "$INSTALL_DIR/frontend"
+rm -rf "$_BUILD_DIR" "${_NPM10_DIR:-}"
 ok "Panel compilado en $INSTALL_DIR/frontend/dist"
 
 # En un servidor compartido (con otros servicios en el mismo host, no solo
