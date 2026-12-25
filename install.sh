@@ -410,9 +410,17 @@ for _ in $(seq 1 90); do
     LOG_BACKEND="$(docker compose logs backend 2>/dev/null || true)"
 
     if grep -q "Administrador inicial" <<< "$LOG_BACKEND"; then
-        ADMIN_PASS="$(grep -A3 'Administrador inicial' <<< "$LOG_BACKEND" \
-            | grep 'Contrase' | tail -1 \
-            | sed 's/.*Contrase[^:]*:[[:space:]]*//' | tr -d '\r')"
+        # El backend ya no la escribe en el log (auditoria 2026-12-24, SEC-3): deja la ruta de un archivo 600.
+        _ARCHIVO_PASS="$(grep 'Administrador inicial' <<< "$LOG_BACKEND" | tail -1 \
+            | sed -n 's/.*Contraseña inicial en: \([^ ]*\) .*/\1/p' | tr -d '\r')"
+        if [[ -n "$_ARCHIVO_PASS" ]]; then
+            ADMIN_PASS="$(docker exec squidmgr-backend cat "$_ARCHIVO_PASS" 2>/dev/null | tr -d '\r\n' || true)"
+        else
+            # Backend de una version anterior (la escribia en el log).
+            ADMIN_PASS="$(grep -A3 'Administrador inicial' <<< "$LOG_BACKEND" \
+                | grep 'Contrase' | tail -1 \
+                | sed 's/.*Contrase[^:]*:[[:space:]]*//' | tr -d '\r')"
+        fi
         BACKEND_LISTO="si"
         break
     fi

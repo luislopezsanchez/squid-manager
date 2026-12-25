@@ -152,6 +152,36 @@ def run_migrations():
     logger.info("Migraciones aplicadas")
 
 
+ADMIN_INICIAL = "admin-inicial.txt"
+
+
+def guardar_contrasena_inicial(password: str):
+    from app.utils import estado
+    p = estado.ruta(ADMIN_INICIAL)
+    fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(password + "\n")
+    return p
+
+
+def borrar_contrasena_inicial() -> None:
+    from app.utils import estado
+    estado.ruta(ADMIN_INICIAL).unlink(missing_ok=True)
+
+
+def exigir_data_key() -> None:
+    """Sin DATA_KEY las credenciales de terceros se guardaban en claro y sin aviso (auditoría 2026-12-24, SEC-2).
+    En producción no se arranca; con DEBUG solo se avisa. Los instaladores y upgrade-docker.sh la generan."""
+    if settings.DATA_KEY:
+        return
+    if settings.DEBUG:
+        logger.warning("DATA_KEY vacía: las credenciales de terceros se guardan sin cifrar (válido solo en desarrollo).")
+        return
+    raise SystemExit("DATA_KEY no está definida en el .env: sin ella las credenciales se guardarían en claro. "
+                     "Genérala con «openssl rand -hex 32» (y guárdala junto a las copias de la base) o vuelve a "
+                     "ejecutar el instalador.")
+
+
 def seed_data():
     """Crea el administrador inicial y la configuración por defecto de Squid."""
     from app.models.admin import Admin
@@ -180,12 +210,12 @@ def seed_data():
             )
             db.add(admin)
             if generated:
+                # Ni en el log (lo lee cualquiera del grupo docker) ni en el .env: en un archivo 600 del estado, que
+                # lee el instalador y se borra al cambiarla (auditoría 2026-12-24, SEC-3).
+                archivo = guardar_contrasena_inicial(password)
                 logger.warning(
-                    "Administrador inicial creado.\n"
-                    "    Usuario:    admin\n"
-                    f"    Contraseña: {password}\n"
-                    "    Se pedirá cambiarla en el primer inicio de sesión. "
-                    "Esta contraseña no se vuelve a mostrar."
+                    "Administrador inicial creado (usuario admin). Contraseña inicial en: %s "
+                    "(se borra al cambiarla; se pedirá en el primer inicio de sesión).", archivo,
                 )
             else:
                 logger.info("Administrador inicial creado con ADMIN_INITIAL_PASSWORD")
@@ -373,6 +403,7 @@ def _avisar_si_hay_varios_procesos() -> None:
 async def lifespan(app: FastAPI):
     logger.info("Iniciando SquidManager Backend...")
     _avisar_si_hay_varios_procesos()
+    exigir_data_key()
     run_migrations()
     seed_data()
     logger.info("Base de datos inicializada")

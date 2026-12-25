@@ -73,6 +73,7 @@ APP_USER="${APP_USER:-squidmgr}"
 # real, encontrado probando el upgrade en vivo antes de recomendar este
 # camino como "el" procedimiento de actualizacion.
 _ENV_PREVIO="$INSTALL_DIR/.env"
+_REINSTALACION=0; [ -f "$_ENV_PREVIO" ] && _REINSTALACION=1
 if [ -f "$_ENV_PREVIO" ]; then
     for _VAR in SECRET_KEY DATA_KEY WEB_PORT WEB_TLS_PORT WEB_HTTP_REDIRECT CORS_ORIGINS TRUSTED_PROXY_HOSTS DEBUG BCRYPT_COST ACCESS_TOKEN_EXPIRE_MINUTES ADMIN_INITIAL_PASSWORD; do
         if [ -z "${!_VAR:-}" ]; then
@@ -1171,6 +1172,8 @@ fi
 # distinta.
 if curl -fsS -m 10 "http://127.0.0.1:${API_PORT}/health" >/dev/null 2>&1; then
     ok "La API responde en el puerto ${API_PORT}"
+    # El administrador ya existe: la contrasena inicial no se queda escrita en el .env (auditoria 2026-12-24, SEC-3).
+    sed -i '/^ADMIN_INITIAL_PASSWORD=/d' "$INSTALL_DIR/.env"
 else
     warn "La API no responde; revisa: journalctl -u squidmanager -n 50"
     FALLOS=$((FALLOS + 1))
@@ -1216,9 +1219,15 @@ else
     echo "  Panel:    https://${IP:-127.0.0.1}:${WEB_TLS_PORT}  (o http://${IP:-127.0.0.1}:${WEB_PORT})"
     echo "  Proxy:    ${IP:-127.0.0.1}:${PROXY_PORT}"
     echo "  Usuario:  admin"
-    echo "  Clave:    ${ADMIN_INITIAL_PASSWORD}"
-    echo
-    echo "  Se te pedira cambiarla en el primer acceso."
+    if [ "$_REINSTALACION" = "1" ]; then
+        # Tras la primera instalacion el .env ya no guarda la inicial (SEC-3): se entra con la que ya se tenia.
+        echo "  Clave:    la que ya tenias (si la perdiste: sudo ${INSTALL_DIR}/reset-admin-password.sh admin)"
+        echo
+    else
+        echo "  Clave:    ${ADMIN_INITIAL_PASSWORD}"
+        echo
+        echo "  Se te pedira cambiarla en el primer acceso."
+    fi
     echo
     echo "  El proxy EXIGE usuario y contrasena, y todavia no hay ninguno:"
     echo "  hasta que crees el primero en el panel (Usuarios > Nuevo usuario)"

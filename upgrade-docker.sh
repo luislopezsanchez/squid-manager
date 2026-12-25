@@ -121,6 +121,14 @@ if [ "$(id -u)" = "0" ] && [ -f "$PROJECT_DIR/.env" ] && [ "$(stat -c %u "$PROJE
     chown root:root "$PROJECT_DIR/.env" && chmod 600 "$PROJECT_DIR/.env"
 fi
 
+# Desde SEC-2 el backend no arranca sin DATA_KEY: una instalacion anterior a esa variable la recibe aqui. Nunca se
+# regenera si ya tiene valor (dejaria indescifrables las credenciales cifradas con la anterior).
+if [ "$(id -u)" = "0" ] && [ -f "$PROJECT_DIR/.env" ] && ! grep -qE '^DATA_KEY=.+' "$PROJECT_DIR/.env"; then
+    sed -i '/^DATA_KEY=$/d' "$PROJECT_DIR/.env"
+    printf '\n# Cifra en reposo las credenciales de terceros (ver .env.example)\nDATA_KEY=%s\n' "$(openssl rand -hex 32)" >> "$PROJECT_DIR/.env"
+    echo "DATA_KEY agregada al .env: guardala junto a las copias de la base."
+fi
+
 echo "=== 1. Backup antes de actualizar ==="
 # Copia propiedad de root (imagen del updater o /usr/local/lib del host), nunca la del checkout.
 SCRIPT_BACKUP=/usr/local/lib/squidmanager/backup-database.sh

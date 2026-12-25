@@ -138,6 +138,12 @@ def change_password(
     current.must_change_password = False
     _audit(db, current, "change_password", current)
     db.commit()
+    if current.username == "admin":
+        from app.main import borrar_contrasena_inicial
+        try:
+            borrar_contrasena_inicial()   # SEC-3: la inicial ya no sirve; no se deja escrita
+        except OSError:
+            pass
     return {
         "status": "ok",
         "message": "Contraseña cambiada. Vuelve a iniciar sesión.",
