@@ -818,6 +818,8 @@ cd "$INSTALL_DIR/backend"
 chown "$APP_USER":"$(id -gn "$APP_USER")" "$INSTALL_DIR/backend"
 [ -d .venv ] && chown -R "$APP_USER":"$(id -gn "$APP_USER")" .venv
 como_app() { runuser -u "$APP_USER" -- env HOME=/tmp PIP_CACHE_DIR=/tmp/pip-cache-squidmgr "$@"; }
+python3 -c "import sys; sys.exit(sys.version_info < (3, 11))" \
+    || fail "Hace falta Python 3.11 o mas nuevo (este sistema tiene $(python3 -V 2>&1)). Ubuntu 22.04 trae 3.10: usa Ubuntu 24.04 o Debian 12."
 como_app python3 -m venv .venv
 como_app .venv/bin/pip install --quiet --upgrade pip
 # python-jose (y sus propias transitivas ecdsa/rsa) se reemplazo por PyJWT

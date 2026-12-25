@@ -187,7 +187,7 @@ Requirements depend on the deployment mode.
 
 ### Without Docker (native installation)
 
-- **System:** Ubuntu 22.04 / 24.04 or Debian 12, x86_64 — **not** any Linux,
+- **System:** Ubuntu 24.04 or Debian 12 (Python 3.11+), x86_64 — **not** any Linux,
   because the `squid-openssl` package is required
 - **Root access** and internet access to download packages
 - Nothing else: the installer sets up Squid, PostgreSQL, nginx, Node and Python
@@ -220,7 +220,7 @@ exclusive: on a given machine you use one **or** the other, never both.
 | | **Mode A — with Docker** | **Mode B — without Docker (native)** |
 |---|---|---|
 | What it brings up | 4 containers | System services, under systemd |
-| What it requires | Docker 20.10+ and Compose v2+ | Ubuntu 22.04 / 24.04 or Debian 12, x86_64 |
+| What it requires | Docker 20.10+ and Compose v2+ | Ubuntu 24.04 or Debian 12, x86_64 |
 | Squid | Compiled while building the image | `squid-openssl` package; **compiles nothing** |
 | How long it takes | 15-30 min the first time, because it compiles Squid | 3-5 min |
 | What privileges the panel gets | The Docker socket, which is equivalent to root on the machine | Its own user and three `sudo` commands |
@@ -376,7 +376,7 @@ Squid, the panel, PostgreSQL and nginx running as system services. **You do not
 clone the repository, you do not edit any `.env`, and nothing gets compiled**:
 the installer takes care of everything.
 
-On a freshly installed Ubuntu 22.04 / 24.04 or Debian 12, with root access
+On a freshly installed Ubuntu 24.04 or Debian 12, with root access
 (Ubuntu 26.04 does **not** work yet — see the note in
 [Requirements](#-requirements)):
 

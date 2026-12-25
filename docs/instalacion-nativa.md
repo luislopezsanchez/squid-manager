@@ -16,7 +16,7 @@ Para quién tiene sentido:
 
 ## Requisitos
 
-- Ubuntu 22.04/24.04 o Debian 12, x86_64.
+- Ubuntu 24.04 o Debian 12, x86_64 (hace falta Python 3.11 o más nuevo: Ubuntu 22.04 trae 3.10 y las dependencias ya no lo admiten).
 - Acceso root.
 - Salida a internet para descargar paquetes y clonar el repositorio.
 

@@ -23,8 +23,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.10: Python de Ubuntu 22.04, que el modo nativo dice soportar (auditoria 2026-12-24, DOC-1).
-        python-version: ["3.10", "3.11", "3.12"]
+        # Sin 3.10: las dependencias exigen 3.11+, asi que Ubuntu 22.04 no sirve para el modo nativo (DOC-1).
+        python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
