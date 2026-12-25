@@ -135,21 +135,6 @@ def anotar_reinicio(cuota) -> None:
     cuota.quota_next_reset = proximo_reinicio(inicio, cuota.quota_period) if inicio else None
 
 
-def siguiente_inicio_periodo(inicio: datetime, period: str) -> datetime:
-    """Cuándo arranca el próximo periodo. 'monthly' respeta meses de
-    distinta longitud (el 31 de enero + 1 mes cae el 28 o 29 de febrero,
-    no un 3 de marzo inventado por sumar 30 días a lo bruto)."""
-    if period == "weekly":
-        return inicio + timedelta(days=7)
-    if period == "monthly":
-        mes = inicio.month + 1
-        anio = inicio.year + (mes - 1) // 12
-        mes = ((mes - 1) % 12) + 1
-        dia = min(inicio.day, calendar.monthrange(anio, mes)[1])
-        return inicio.replace(year=anio, month=mes, day=dia)
-    return inicio + timedelta(days=1)  # 'daily' (y cualquier valor inesperado, por seguridad)
-
-
 def _resolver_identidad(db, username: str):
     """(tipo, fila) del dueño real de este nombre de usuario, o (None,
     None) si no corresponde a ningún usuario existente (ej. se borró
