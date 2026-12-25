@@ -136,6 +136,8 @@ def _validar_url(url: str) -> str:
     url = (url or "").strip()
     if not url.startswith(("http://", "https://")):
         raise HTTPException(400, detail="La URL del nodo debe empezar con http:// o https://")
+    from app.utils import destinos
+    destinos.comprobar(url, "nodo")
     return url.rstrip("/")
 
 

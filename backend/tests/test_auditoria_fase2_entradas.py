@@ -46,3 +46,86 @@ def test_busqueda_sin_comodines():
     db.commit()
     nombres = lambda q: [a["name"] for a in buscar_referencias(q=q, db=db, _=None)["acls"]]  # noqa: E731
     assert nombres("%") == [] and nombres("_") == ["b_2"]
+
+
+def test_backup_y_xlsx_con_limite_descomprimido(monkeypatch):
+    import io
+    import zipfile
+
+    from app.services import backup_v2_service as b2
+    from app.services import user_import_service as ui
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("manifest.json", '{"formato": "%s", "version_formato": 1, "sha256": {"config.json": "x", "a.bin": "y"}}' % b2.FORMATO)
+        z.writestr("config.json", "{}")
+        z.writestr("a.bin", b"\0" * 4096)
+    monkeypatch.setattr(b2, "MAX_TOTAL_BYTES", 1024)
+    with pytest.raises(b2.BackupError, match="demasiado grande"):
+        b2.leer_paquete(buf.getvalue())
+
+    monkeypatch.setattr(ui, "MAX_XLSX_DESCOMPRIMIDO", 1024)
+    with pytest.raises(ValueError, match="demasiado grande"):
+        ui._leer_xlsx(buf.getvalue())
+    with pytest.raises(ValueError, match="XLSX"):
+        ui._leer_xlsx(b"no es un zip")
+
+
+def test_nginx_comprueba_la_sesion_antes_de_la_subida_grande():
+    from pathlib import Path
+    raiz = Path(__file__).resolve().parents[2]
+    for p in (raiz / "frontend/nginx.conf", raiz / "install-nativo.sh"):
+        s = p.read_text(encoding="utf-8")
+        i = s.index("location ~ ^/api/(acls/bulk-domains|backup/")
+        assert "auth_request /_sesion;" in s[i:i + 200] and "location = /_sesion" in s
+
+
+@pytest.mark.parametrize("valor,denegado", [
+    ("http://169.254.169.254/latest/meta-data", True), ("ldap://169.254.1.2:389", True), ("[fe80::1]", True),
+    ("0.0.0.0", True), ("http://192.168.1.10:11434", False), ("smtp.ejemplo.invalid", False), ("10.0.0.5:514", False),
+])
+def test_destinos_salientes(valor, denegado):
+    from app.utils import destinos
+    assert destinos.denegado(destinos.host_de(valor)) is denegado
+
+
+def test_destinos_configurables(monkeypatch):
+    from app.config import settings
+    from app.utils import destinos
+    monkeypatch.setattr(settings, "SALIENTES_DENEGADAS", "10.0.0.0/8")
+    with pytest.raises(HTTPException):
+        destinos.comprobar("https://10.1.2.3/v1", "proveedor de IA")
+
+
+def test_las_listas_de_categorias_no_siguen_redirecciones_a_redes_denegadas(monkeypatch):
+    import httpx
+    from app.services import category_sync_service as cs
+
+    class _Resp:
+        def __init__(self, url, status, location=None, cuerpo=b""):
+            self.url, self.status_code, self.headers, self._cuerpo = httpx.URL(url), status, {"location": location} if location else {}, cuerpo
+            self.is_redirect = status in (301, 302)
+
+        def raise_for_status(self):
+            pass
+
+        def iter_bytes(self):
+            yield self._cuerpo
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    pedidas = []
+
+    def falso_stream(metodo, url, **kw):
+        pedidas.append(url)
+        assert kw.get("follow_redirects") is False
+        return _Resp(url, 302, location="http://169.254.169.254/latest")
+
+    monkeypatch.setattr(httpx, "stream", falso_stream)
+    with pytest.raises(ValueError, match="red no permitida"):
+        cs._fetch_domain_list("https://listas.ejemplo/lista.txt")
+    assert pedidas == ["https://listas.ejemplo/lista.txt"]

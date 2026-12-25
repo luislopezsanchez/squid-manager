@@ -88,6 +88,8 @@ def update_ldap_config(
                          ("Filtro de usuario", data.user_filter), ("Contraseña de enlace", data.bind_password)):
         if valor and re.search(r"[\r\n\x00]", valor):
             raise HTTPException(400, detail=f"El campo «{campo}» no puede contener saltos de línea.")
+    from app.utils import destinos
+    destinos.comprobar(data.server_url or "", "servidor LDAP")
     # Mismo motivo que en squid_config.py al revés: Digest solo autentica
     # usuarios locales (el helper nunca ve la contraseña en claro, solo el
     # HA1 ya calculado, que no existe para nadie de LDAP). Habilitar LDAP con
@@ -194,6 +196,8 @@ def test_ldap_connection(
 
     # 1. Conectar al servidor
     try:
+        from app.utils import destinos
+        destinos.comprobar(data.server_url or "", "servidor LDAP")
         server = Server(data.server_url, connect_timeout=10)
     except Exception as e:
         results.append({"step": "Conexión LDAP", "status": "error",

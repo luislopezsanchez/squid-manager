@@ -67,6 +67,8 @@ def update_config(
     current_admin: Admin = Depends(require_writer),
 ):
     """Actualizar la configuración SMTP."""
+    from app.utils import destinos
+    destinos.comprobar(data.smtp_host or "", "servidor SMTP")
     config = _get_or_create_config(db)
     password_cambio = bool(data.smtp_password)
     if falta_reescribir(bool(config.smtp_password), password_cambio, (config.smtp_host, config.smtp_port, config.smtp_user),
@@ -124,6 +126,8 @@ def test_smtp_endpoint(
         email_enabled = True
 
     tmp = _TmpConfig()
+    from app.utils import destinos
+    destinos.comprobar(data.smtp_host or "", "servidor SMTP")
     tmp.smtp_host = data.smtp_host
     tmp.smtp_port = data.smtp_port
     tmp.smtp_user = data.smtp_user

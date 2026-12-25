@@ -134,6 +134,9 @@ NUEVAS: dict[str, dict[str, str]] = {
         "La contraseña del backup debe tener al menos 8 caracteres.": "The backup password must be at least 8 characters long.",
         "La configuración restaurada ya se aplicó a Squid.": "The restored configuration has already been applied to Squid.",
         "La sesión se cerró. Vuelve a entrar.": "The session was closed. Sign in again.",
+        "El backup descomprimido es demasiado grande.": "The uncompressed backup is too large.",
+        "El archivo no es un XLSX válido.": "The file is not a valid XLSX.",
+        "El XLSX descomprimido es demasiado grande.": "The uncompressed XLSX is too large.",
         "Los datos se restauraron, pero aplicarlos a Squid falló: {m}. Corrige el problema y pulsa «Aplicar cambios».":
             "The data was restored, but applying it to Squid failed: {m}. Fix the problem and click «Apply changes».",
         "La configuración restaurada está pendiente: pulsa «Aplicar cambios» para activarla.":
@@ -360,6 +363,9 @@ NUEVAS: dict[str, dict[str, str]] = {
         "La contraseña del backup debe tener al menos 8 caracteres.": "A senha do backup deve ter pelo menos 8 caracteres.",
         "La configuración restaurada ya se aplicó a Squid.": "A configuração restaurada já foi aplicada ao Squid.",
         "La sesión se cerró. Vuelve a entrar.": "A sessão foi encerrada. Entre novamente.",
+        "El backup descomprimido es demasiado grande.": "O backup descompactado é grande demais.",
+        "El archivo no es un XLSX válido.": "O arquivo não é um XLSX válido.",
+        "El XLSX descomprimido es demasiado grande.": "O XLSX descompactado é grande demais.",
         "Los datos se restauraron, pero aplicarlos a Squid falló: {m}. Corrige el problema y pulsa «Aplicar cambios».":
             "Os dados foram restaurados, mas aplicá-los ao Squid falhou: {m}. Corrija o problema e clique em «Aplicar alterações».",
         "La configuración restaurada está pendiente: pulsa «Aplicar cambios» para activarla.":

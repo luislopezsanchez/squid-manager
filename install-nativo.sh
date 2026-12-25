@@ -75,7 +75,7 @@ APP_USER="${APP_USER:-squidmgr}"
 _ENV_PREVIO="$INSTALL_DIR/.env"
 _REINSTALACION=0; [ -f "$_ENV_PREVIO" ] && _REINSTALACION=1
 if [ -f "$_ENV_PREVIO" ]; then
-    for _VAR in SECRET_KEY DATA_KEY WEB_PORT WEB_TLS_PORT WEB_HTTP_REDIRECT CORS_ORIGINS TRUSTED_PROXY_HOSTS DEBUG BCRYPT_COST ACCESS_TOKEN_EXPIRE_MINUTES ADMIN_INITIAL_PASSWORD; do
+    for _VAR in SECRET_KEY DATA_KEY WEB_PORT WEB_TLS_PORT WEB_HTTP_REDIRECT CORS_ORIGINS TRUSTED_PROXY_HOSTS DEBUG BCRYPT_COST ACCESS_TOKEN_EXPIRE_MINUTES ADMIN_INITIAL_PASSWORD SALIENTES_DENEGADAS; do
         if [ -z "${!_VAR:-}" ]; then
             # "|| true" en la asignacion misma, no solo en el uso de mas
             # abajo: con "set -o pipefail" activo, "grep (sin coincidencias)
@@ -853,6 +853,7 @@ CORS_ORIGINS=${CORS_ORIGINS:-}
 TRUSTED_PROXY_HOSTS=${TRUSTED_PROXY_HOSTS}
 DEBUG=${DEBUG}
 CONTACT_EMAIL=${CONTACT_EMAIL}
+SALIENTES_DENEGADAS=${SALIENTES_DENEGADAS:-169.254.0.0/16,fe80::/10,0.0.0.0/8}
 SQUID_CONFIG_PATH=/etc/squid/squid.conf
 WEB_PORT=${WEB_PORT}
 WEB_TLS_PORT=${WEB_TLS_PORT}
@@ -1026,7 +1027,17 @@ server {
     }
 
     # Subidas de archivos: hasta 250m (acompaña MAX_UPLOAD_BYTES de acls.py y backup.py).
+    # Antes de aceptar un cuerpo de hasta 250 MB se comprueba la sesión (auditoría 2026-12-24, INJ-8): sin token
+    # válido, 401 sin leer el cuerpo.
+    location = /_sesion {
+        internal;
+        proxy_pass http://127.0.0.1:${API_PORT}/api/auth/me;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+    }
+
     location ~ ^/api/(acls/bulk-domains|backup/|kerberos/keytab|proxy-users/import) {
+        auth_request /_sesion;
         client_max_body_size 250m;
         proxy_pass http://127.0.0.1:${API_PORT};
         proxy_set_header Host \$host;
