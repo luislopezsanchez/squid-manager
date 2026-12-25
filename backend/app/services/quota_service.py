@@ -535,7 +535,7 @@ def _tick() -> None:
     db = SessionLocal()
     try:
         offset = _load_offset()
-        lines, new_offset = read_new_lines(offset)
+        lines, new_offset = read_new_lines(offset, "cuotas")
         _acumular_consumo(db, lines)
         _save_offset(new_offset)
 
