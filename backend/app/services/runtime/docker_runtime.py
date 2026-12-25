@@ -131,8 +131,8 @@ class DockerRuntime(ProxyRuntime):
                     # contenedor en pasar a "running".
                     time.sleep(2)
                     return True
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug("Squid aún no responde: %s", e)
             time.sleep(1)
         return False
 

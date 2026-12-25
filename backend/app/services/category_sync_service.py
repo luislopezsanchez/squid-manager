@@ -100,13 +100,26 @@ def _fetch_domain_list(url: str) -> list[str]:
 
     total = 0
     partes: list[bytes] = []
-    with httpx.stream("GET", url, timeout=SYNC_TIMEOUT_SEGUNDOS, follow_redirects=True) as r:
-        r.raise_for_status()
-        for chunk in r.iter_bytes():
-            total += len(chunk)
-            if total > MAX_SYNC_BYTES:
-                raise ValueError(f"la respuesta supera el límite de {MAX_SYNC_BYTES // (1024 * 1024)} MB")
-            partes.append(chunk)
+    from app.utils import destinos
+
+    # Las redirecciones se siguen a mano para comprobar cada salto (auditoría 2026-12-24, INJ-3): antes una lista
+    # pública podía redirigir a una dirección interna.
+    for _ in range(6):
+        if destinos.denegado(destinos.host_de(url)):
+            raise ValueError("la URL apunta a una red no permitida (SALIENTES_DENEGADAS)")
+        with httpx.stream("GET", url, timeout=SYNC_TIMEOUT_SEGUNDOS, follow_redirects=False) as r:
+            if r.is_redirect:
+                url = str(r.url.join(r.headers.get("location", "")))
+                continue
+            r.raise_for_status()
+            for chunk in r.iter_bytes():
+                total += len(chunk)
+                if total > MAX_SYNC_BYTES:
+                    raise ValueError(f"la respuesta supera el límite de {MAX_SYNC_BYTES // (1024 * 1024)} MB")
+                partes.append(chunk)
+            break
+    else:
+        raise ValueError("demasiadas redirecciones")
 
     texto = b"".join(partes).decode("utf-8", errors="replace")
     dominios, _rechazados = validar_lista_dominios(texto.splitlines())

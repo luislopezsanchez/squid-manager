@@ -199,7 +199,7 @@ def matches(conn: sqlite3.Connection, category: str, dominio: str) -> bool:
     candidatos = _ancestros(dominio)
     placeholders = ",".join("?" for _ in candidatos)
     row = conn.execute(
-        f"SELECT 1 FROM domain_entries WHERE category=? AND exact=0 AND domain IN ({placeholders}) LIMIT 1",
+        f"SELECT 1 FROM domain_entries WHERE category=? AND exact=0 AND domain IN ({placeholders}) LIMIT 1",  # noqa: S608 - identificadores de una lista fija; los valores van como parámetros
         (category, *candidatos),
     ).fetchone()
     return bool(row)

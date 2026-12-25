@@ -147,6 +147,7 @@ services:
       ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
       # Destino del formulario de Contacto. Sin «:» a propósito: definida pero vacía = no enviar por correo.
       CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      SALIENTES_DENEGADAS: ${SALIENTES_DENEGADAS:-169.254.0.0/16,fe80::/10,0.0.0.0/8}
       # Directorio del proyecto, para que el backend pueda invocar
       # `docker compose up -d squid` al cambiar el puerto y mantener el .env
       # sincronizado con la base de datos.
@@ -256,6 +257,7 @@ services:
       WEB_TLS_PORT: ${WEB_TLS_PORT:-3443}
       WEB_HTTP_REDIRECT: ${WEB_HTTP_REDIRECT:-0}
       PANEL_HSTS: ${PANEL_HSTS:-0}
+      PANEL_PROXY_CONFIABLE: ${PANEL_PROXY_CONFIABLE:-127.0.0.1/32}
     volumes:
       - frontend-tls:/etc/nginx/tls
     ports:

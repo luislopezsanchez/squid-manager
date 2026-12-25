@@ -1,0 +1,6 @@
+# Auditoria 2026-12-24, DEP-8: node_modules y dist se generan dentro de la imagen.
+node_modules/
+dist/
+coverage/
+.env
+*.log

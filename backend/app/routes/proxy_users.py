@@ -124,7 +124,7 @@ def _generate_digest_ha1(username: str, password: str, realm: str) -> str:
     guarda la contraseña en claro para esto: se calcula una sola vez, en el
     momento en que el backend ya la recibió para el htpasswd de Basic.
     """
-    return hashlib.md5(f"{username}:{realm}:{password}".encode("utf-8")).hexdigest()
+    return hashlib.md5(f"{username}:{realm}:{password}".encode("utf-8")).hexdigest()  # noqa: S324 - no es para seguridad (Digest exige MD5; nombre de ACL)
 
 
 def _sync_passwd(db: Session):
@@ -488,7 +488,7 @@ def _hashes_en_paralelo(items: list[tuple[str, str]], realm: str, progreso=None)
 
     with ThreadPoolExecutor(max_workers=4) as ex:
         resultados = list(ex.map(uno, items))
-    return {u: r for (u, _), r in zip(items, resultados)}
+    return {u: r for (u, _), r in zip(items, resultados, strict=False)}
 
 
 class BulkAction(BaseModel):

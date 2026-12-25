@@ -25,6 +25,12 @@ from app.utils.csv_seguro import fila as _seguro
 router = APIRouter()
 
 
+def _columna_hora() -> str:
+    """Cabecera de la hora en los CSV: dice en qué zona está (auditoría 2026-12-24, DAT-8)."""
+    from app.services.timezone_service import nombre_configurado, nombre_sistema
+    return f"time ({nombre_configurado() or nombre_sistema()})"
+
+
 @router.get("/access")
 async def access_logs(
     limit: int = Query(100, ge=1, le=1000),
@@ -143,7 +149,7 @@ async def export_logs(
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["timestamp", "time", "client_ip", "action", "status", "bytes", "method", "url", "domain", "user", "content_type", "denied"])
+    writer.writerow(["timestamp", _columna_hora(), "client_ip", "action", "status", "bytes", "method", "url", "domain", "user", "content_type", "denied"])
 
     for e in entries:
         writer.writerow(_seguro([
@@ -277,7 +283,7 @@ def historical_export(
     def _gen_csv():
         header = io.StringIO()
         writer = csv.writer(header)
-        writer.writerow(["timestamp", "time", "client_ip", "action", "status", "bytes", "method", "url", "domain", "user", "content_type", "denied"])
+        writer.writerow(["timestamp", _columna_hora(), "client_ip", "action", "status", "bytes", "method", "url", "domain", "user", "content_type", "denied"])
         yield header.getvalue()
         for e in iter_historical_lines(year, month, filtros):
             row = io.StringIO()

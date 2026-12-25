@@ -9,11 +9,9 @@
 # desde un checkout recien restablecido con git (ver upgrade-docker.sh), nunca desde uno sin verificar.
 FROM docker:27-cli@sha256:851f91d241214e7c6db86513b270d58776379aacc5eb9c4a87e5b47115e3065c
 
+# safe.directory: solo PROJECT_DIR, y lo autoriza updater/entrypoint.sh al arrancar (antes '*' para todo, DEP-8).
 RUN apk add --no-cache bash git python3 curl coreutils util-linux ca-certificates tzdata \
-    && mkdir -p /usr/local/lib/squidmanager /etc/systemd/system \
-    # El proyecto montado lo posee el usuario del backend (uid 999), no root: sin esto git se niega a leerlo
-    # ("detected dubious ownership"), no se puede saber la rama y la actualizacion iria a una rama equivocada.
-    && git config --system --add safe.directory '*'
+    && mkdir -p /usr/local/lib/squidmanager /etc/systemd/system
 
 COPY docker-autoupdate-check.sh upgrade-docker.sh backup-database.sh /usr/local/lib/squidmanager/
 COPY updater/entrypoint.sh /usr/local/bin/updater-entrypoint.sh

@@ -29,7 +29,8 @@ El script:
 3. Genera `.env` con `SECRET_KEY` y `DB_PASS` aleatorias
 4. Si ya existe un `.env` con la clave de firma de ejemplo, la regenera
 5. Despliega los contenedores
-6. Muestra dónde leer la contraseña inicial del admin (no la imprime en claro)
+6. Muestra la contraseña inicial del admin una sola vez en el resumen. El backend no la escribe en su log:
+   la deja en un archivo 600 de su volumen de estado, que se borra al cambiarla.
 
 ### Manualmente
 
@@ -204,6 +205,10 @@ make backup
 
 Crea `backups/squidmanager_YYYYMMDD_HHMMSS.sql`.
 
+> **Guarda también `DATA_KEY`** (del `.env`) junto a las copias, en un lugar seguro. Las credenciales de
+> terceros (LDAP, SMTP, IA, proxy padre, keytab...) van cifradas con ella en la base: restaurar en otro equipo sin
+> esa clave las deja irrecuperables. Sin `DATA_KEY` el backend no arranca (salvo con `DEBUG=true`).
+
 ### Backup automático (cron)
 
 `backup-database.sh` funciona en los dos modos de despliegue (autodetecta
@@ -232,7 +237,9 @@ Desde el panel: **Backup y migración** → **Descargar backup (JSON)**. Incluye
 
 ### Retención del registro de auditoría (cron)
 
-Los logs de Squid tienen retención (7 días, ver más abajo); `audit_log` —quién cambió qué ajuste y cuándo— no la tenía y crecía sin límite. Se purga por fuera, igual que el backup, no desde el panel:
+Los instaladores (`install.sh`, `install-nativo.sh`) ya programan esta purga y el backup diario de la base de datos en `/etc/cron.d/squidmanager` (salvo que ese archivo ya exista). Lo que sigue es para instalaciones anteriores o para cambiar los horarios.
+
+Los logs de Squid tienen retención (30 días, ver más abajo); `audit_log` —quién cambió qué ajuste y cuándo— no la tenía y crecía sin límite. Se purga por fuera, igual que el backup, no desde el panel:
 
 ```bash
 # Añadir a crontab: purgar mensualmente lo anterior a 12 meses (valor por defecto)

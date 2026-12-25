@@ -19,7 +19,7 @@ Who it makes sense for:
 
 ## Requirements
 
-- Ubuntu 22.04/24.04 or Debian 12, x86_64.
+- Ubuntu 24.04 or Debian 12, x86_64 (Python 3.11+ is required: Ubuntu 22.04 ships 3.10, which the dependencies no longer support).
 - Root access.
 - Internet access to download packages and clone the repository.
 

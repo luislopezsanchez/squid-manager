@@ -837,7 +837,7 @@ sigue siendo la salida en ese caso.
   un segundo bug, tapado hasta entonces por el primero: la unidad de
   `systemd-run` tampoco fijaba `$HOME`, y `git` lo necesita (`fatal: $HOME
   not set` al primer `git config --global`). Verificado en vivo de punta a
-  punta sobre 192.168.145.135, incluido el flujo real de «Actualizar
+  punta sobre 192.0.2.135, incluido el flujo real de «Actualizar
   ahora».
 - **`apply.status` podía quedar pegado en `"running"` para siempre**, con el
   panel avisando «actualización en curso» mucho después de que en realidad
@@ -848,7 +848,7 @@ sigue siendo la salida en ese caso.
   llegar a `escribir_apply "ok"` —mismo tipo de trampa de `pipefail` que el
   propio script ya evita en otro punto (`leer_campo`), pero a la que este
   `grep` se le había quedado afuera. Visto en vivo actualizando
-  192.168.145.135 a esta misma versión.
+  192.0.2.135 a esta misma versión.
 - **La sección «hay una actualización disponible» seguía ahí después de
   aplicar una actualización con éxito**, y el aviso de «recargá la página»
   tampoco aparecía. `autoupdate-check.sh` solo actualizaba la sección

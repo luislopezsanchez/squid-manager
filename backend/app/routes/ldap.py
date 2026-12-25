@@ -88,6 +88,8 @@ def update_ldap_config(
                          ("Filtro de usuario", data.user_filter), ("Contraseña de enlace", data.bind_password)):
         if valor and re.search(r"[\r\n\x00]", valor):
             raise HTTPException(400, detail=f"El campo «{campo}» no puede contener saltos de línea.")
+    from app.utils import destinos
+    destinos.comprobar(data.server_url or "", "servidor LDAP")
     # Mismo motivo que en squid_config.py al revés: Digest solo autentica
     # usuarios locales (el helper nunca ve la contraseña en claro, solo el
     # HA1 ya calculado, que no existe para nadie de LDAP). Habilitar LDAP con
@@ -107,7 +109,7 @@ def update_ldap_config(
             )
 
     config = db.query(LdapConfig).first()
-    bind_password_cambio = bool(data.bind_password and data.bind_password != "***")
+    bind_password_cambio = bool(data.bind_password and data.bind_password != "***")  # noqa: S105 - constante sin secreto
     if config and falta_reescribir(bool(config.bind_password), bind_password_cambio, (config.server_url, config.bind_dn),
                                    (data.server_url, data.bind_dn)):
         raise HTTPException(400, detail=MENSAJE.format(que="la contraseña de enlace"))
@@ -126,7 +128,7 @@ def update_ldap_config(
             id=1,
             server_url=data.server_url,
             bind_dn=data.bind_dn,
-            bind_password=data.bind_password if data.bind_password != "***" else "",
+            bind_password=data.bind_password if data.bind_password != "***" else "",  # noqa: S105 - constante sin secreto
             search_base=data.search_base,
             user_filter=data.user_filter,
             sync_filter=data.sync_filter,
@@ -147,7 +149,7 @@ def update_ldap_config(
     db.commit()
 
     # Escribir archivos auxiliares (ldap_helper.conf) y recargar Squid
-    allowed = [u.username for u in db.query(LdapUser).filter(LdapUser.enabled == True).all()]
+    allowed = [u.username for u in db.query(LdapUser).filter(LdapUser.enabled.is_(True)).all()]
     write_ldap_aux_files(config, allowed)
     reload_squid()
 
@@ -183,7 +185,7 @@ def test_ldap_connection(
 
     # Si la contraseña de bind viene enmascarada, usar la guardada en BD
     bind_password = data.bind_password
-    if bind_password == "***":
+    if bind_password == "***":  # noqa: S105 - constante sin secreto
         saved = db.query(LdapConfig).first()
         # La contraseña guardada solo se reutiliza contra el MISMO servidor y cuenta: si no, quien pueda
         # probar la conexión la enviaría a un servidor propio y la recogería.
@@ -194,6 +196,8 @@ def test_ldap_connection(
 
     # 1. Conectar al servidor
     try:
+        from app.utils import destinos
+        destinos.comprobar(data.server_url or "", "servidor LDAP")
         server = Server(data.server_url, connect_timeout=10)
     except Exception as e:
         results.append({"step": "Conexión LDAP", "status": "error",
@@ -356,7 +360,7 @@ class LdapUserResponse(BaseModel):
 def _sync_ldap_files(db: Session):
     """Escribe los archivos auxiliares de LDAP y recarga Squid."""
     config = db.query(LdapConfig).first()
-    allowed = [u.username for u in db.query(LdapUser).filter(LdapUser.enabled == True).all()]
+    allowed = [u.username for u in db.query(LdapUser).filter(LdapUser.enabled.is_(True)).all()]
     write_ldap_aux_files(config, allowed)
     reload_squid()
 
@@ -444,7 +448,7 @@ def sync_ldap_users(
         attrs = entry.get("attributes", {})
 
         def _attr(name):
-            value = attrs.get(name)
+            value = attrs.get(name)  # noqa: B023 - la función se usa dentro de la misma vuelta
             if isinstance(value, list):
                 return value[0] if value else None
             return value or None

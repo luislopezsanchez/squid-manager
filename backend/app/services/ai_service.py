@@ -753,7 +753,7 @@ def reindexar_documentacion(db: Session, config: AiConfig) -> dict:
             # El título pesa más que el cuerpo (A > B): una sección cuyo encabezado coincide con la
             # pregunta es casi siempre la respuesta. Cada idioma usa su propio diccionario.
             db.execute(
-                text(f"UPDATE doc_chunks SET tsv = setweight(to_tsvector('{_DICCIONARIO[idioma]}', coalesce(:titulo, '')), 'A') "
+                text(f"UPDATE doc_chunks SET tsv = setweight(to_tsvector('{_DICCIONARIO[idioma]}', coalesce(:titulo, '')), 'A') "  # noqa: S608 - identificadores de una lista fija; los valores van como parámetros
                      f"|| setweight(to_tsvector('{_DICCIONARIO[idioma]}', :contenido), 'B') WHERE id = :id"),
                 {"titulo": titulo or "", "contenido": contenido, "id": chunk.id},
             )
@@ -795,8 +795,8 @@ def reindexar_documentacion(db: Session, config: AiConfig) -> dict:
 
 _PALABRAS_VACIAS = {
     "como", "cómo", "que", "qué", "cual", "cuál", "cuales", "cuáles", "para", "por", "con", "sin", "una", "uno", "unos", "unas",
-    "los", "las", "del", "que", "mas", "más", "muy", "esta", "este", "esto", "esa", "ese", "eso", "hay", "puedo", "puede",
-    "hacer", "quiero", "necesito", "donde", "dónde", "cuando", "cuándo", "sobre", "desde", "hasta", "son", "ser", "esta", "estoy",
+    "los", "las", "del", "mas", "más", "muy", "esta", "este", "esto", "esa", "ese", "eso", "hay", "puedo", "puede",
+    "hacer", "quiero", "necesito", "donde", "dónde", "cuando", "cuándo", "sobre", "desde", "hasta", "son", "ser", "estoy",
     "tiene", "tengo", "panel", "squidmanager", "squid", "favor", "gracias", "hola",
 }
 
@@ -846,7 +846,7 @@ def _buscar_fragmentos(db: Session, config: AiConfig, pregunta: str, top_n: int 
             return []
         filas = db.execute(
             text(
-                f"SELECT id FROM doc_chunks WHERE idioma = :idi AND tsv @@ to_tsquery('{_DICCIONARIO[idi]}', :q) "
+                f"SELECT id FROM doc_chunks WHERE idioma = :idi AND tsv @@ to_tsquery('{_DICCIONARIO[idi]}', :q) "  # noqa: S608 - identificadores de una lista fija; los valores van como parámetros
                 f"ORDER BY ts_rank_cd(tsv, to_tsquery('{_DICCIONARIO[idi]}', :q), 1) DESC, id LIMIT :n"
             ),
             {"q": consulta, "n": limite, "idi": idi},

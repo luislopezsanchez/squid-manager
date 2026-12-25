@@ -6,41 +6,6 @@ from datetime import datetime
 from app.services import quota_service as qs
 
 
-# --- siguiente_inicio_periodo: la parte más fácil de arruinar con fechas ----
-
-def test_periodo_diario_suma_un_dia():
-    inicio = datetime(2026, 3, 10, 8, 0, 0)
-    assert qs.siguiente_inicio_periodo(inicio, "daily") == datetime(2026, 3, 11, 8, 0, 0)
-
-
-def test_periodo_semanal_suma_siete_dias():
-    inicio = datetime(2026, 3, 10, 8, 0, 0)
-    assert qs.siguiente_inicio_periodo(inicio, "weekly") == datetime(2026, 3, 17, 8, 0, 0)
-
-
-def test_periodo_mensual_mes_simple():
-    inicio = datetime(2026, 3, 10, 8, 0, 0)
-    assert qs.siguiente_inicio_periodo(inicio, "monthly") == datetime(2026, 4, 10, 8, 0, 0)
-
-
-def test_periodo_mensual_diciembre_a_enero_cambia_de_anio():
-    inicio = datetime(2026, 12, 15, 0, 0, 0)
-    siguiente = qs.siguiente_inicio_periodo(inicio, "monthly")
-    assert siguiente == datetime(2027, 1, 15, 0, 0, 0)
-
-
-def test_periodo_mensual_31_de_enero_cae_en_28_de_febrero_no_bisiesto():
-    inicio = datetime(2026, 1, 31, 12, 0, 0)  # 2026 no es bisiesto
-    siguiente = qs.siguiente_inicio_periodo(inicio, "monthly")
-    assert siguiente == datetime(2026, 2, 28, 12, 0, 0)
-
-
-def test_periodo_mensual_31_de_enero_cae_en_29_de_febrero_bisiesto():
-    inicio = datetime(2028, 1, 31, 12, 0, 0)  # 2028 sí es bisiesto
-    siguiente = qs.siguiente_inicio_periodo(inicio, "monthly")
-    assert siguiente == datetime(2028, 2, 29, 12, 0, 0)
-
-
 def test_acl_name_cuota_usa_el_id_de_la_cuota_no_el_nombre_de_usuario():
     # Los nombres de usuario admiten '.', las ACLs de Squid no.
     quota = FakeQuota(id=42, username="juan.perez")

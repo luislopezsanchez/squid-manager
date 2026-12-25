@@ -156,6 +156,13 @@ export const api = {
   health: () => fetch('/health').then(r => r.json()),
 
   // Auth
+  // Cierra la sesion en el servidor (auditoria 2026-12-24, ACC-3). fetch directo: un 401 aqui no debe redirigir.
+  logout: () => {
+    const token = getToken()
+    return token
+      ? fetch(`${API_BASE}/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).then(() => undefined)
+      : Promise.resolve()
+  },
   login: (username: string, password: string) => {
     const formData = new URLSearchParams()
     formData.append('username', username)

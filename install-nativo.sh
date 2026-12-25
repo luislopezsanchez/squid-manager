@@ -73,8 +73,9 @@ APP_USER="${APP_USER:-squidmgr}"
 # real, encontrado probando el upgrade en vivo antes de recomendar este
 # camino como "el" procedimiento de actualizacion.
 _ENV_PREVIO="$INSTALL_DIR/.env"
+_REINSTALACION=0; [ -f "$_ENV_PREVIO" ] && _REINSTALACION=1
 if [ -f "$_ENV_PREVIO" ]; then
-    for _VAR in SECRET_KEY DATA_KEY WEB_PORT WEB_TLS_PORT WEB_HTTP_REDIRECT CORS_ORIGINS TRUSTED_PROXY_HOSTS DEBUG BCRYPT_COST ACCESS_TOKEN_EXPIRE_MINUTES ADMIN_INITIAL_PASSWORD; do
+    for _VAR in SECRET_KEY DATA_KEY WEB_PORT WEB_TLS_PORT WEB_HTTP_REDIRECT CORS_ORIGINS TRUSTED_PROXY_HOSTS DEBUG BCRYPT_COST ACCESS_TOKEN_EXPIRE_MINUTES ADMIN_INITIAL_PASSWORD SALIENTES_DENEGADAS; do
         if [ -z "${!_VAR:-}" ]; then
             # "|| true" en la asignacion misma, no solo en el uso de mas
             # abajo: con "set -o pipefail" activo, "grep (sin coincidencias)
@@ -143,7 +144,7 @@ esac
 
 [ "$(uname -m)" = "x86_64" ] || warn "Arquitectura $(uname -m): no probada, se continua."
 
-if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^squidmgr-'; then
+if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep '^squidmgr-' >/dev/null; then
     fail "Hay contenedores de SquidManager corriendo. Esta instalacion es la alternativa a Docker, no un complemento: parala antes con 'docker compose down'."
 fi
 
@@ -265,7 +266,7 @@ ok "Paquetes instalados"
 # Squid tiene que estar compilado con OpenSSL o el SSL bump del panel no
 # funcionara, y el fallo aparecera mucho mas tarde y sin relacion aparente.
 OPCIONES="$($SQUID_BIN -v 2>&1 || true)"
-echo "$OPCIONES" | grep -q -- "--with-openssl" || fail "El Squid instalado no tiene --with-openssl. Instala squid-openssl."
+echo "$OPCIONES" | grep -- "--with-openssl" >/dev/null || fail "El Squid instalado no tiene --with-openssl. Instala squid-openssl."
 [ -x "$CERTGEN" ] || fail "Falta $CERTGEN: el paquete de Squid no trae el generador de certificados."
 ok "Squid $($SQUID_BIN -v 2>&1 | head -1 | grep -oE '[0-9]+\.[0-9]+' | head -1) con SSL bump"
 
@@ -307,7 +308,7 @@ else
         _NS_CLAVE="$(mktemp)"
         curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o "$_NS_CLAVE" \
             || fail "No se pudo descargar la clave del repositorio de Node 20."
-        gpg --show-keys --with-colons "$_NS_CLAVE" 2>/dev/null | grep -q "^fpr:::::::::${_NS_HUELLA}:" \
+        gpg --show-keys --with-colons "$_NS_CLAVE" 2>/dev/null | grep "^fpr:::::::::${_NS_HUELLA}:" >/dev/null \
             || fail "La clave descargada de NodeSource no es la esperada (${_NS_HUELLA}): no se anade el repositorio."
         install -d -m 755 /usr/share/keyrings
         gpg --dearmor <"$_NS_CLAVE" >/usr/share/keyrings/nodesource.gpg && chmod 644 /usr/share/keyrings/nodesource.gpg
@@ -442,7 +443,7 @@ ok "Codigo en $INSTALL_DIR ($(git -C "$INSTALL_DIR" rev-parse --short HEAD))"
 # que este script ya puede escribir por correr como root.
 # Idempotente: --add sin comprobar sumaba una linea identica a /etc/gitconfig
 # en cada upgrade.
-git config --system --get-all safe.directory 2>/dev/null | grep -qxF "$INSTALL_DIR"     || git config --system --add safe.directory "$INSTALL_DIR"
+git config --system --get-all safe.directory 2>/dev/null | grep -xF "$INSTALL_DIR" >/dev/null     || git config --system --add safe.directory "$INSTALL_DIR"
 
 # ============================================
 # 5. Base de datos
@@ -453,14 +454,14 @@ systemctl enable --now postgresql >/dev/null 2>&1 || true
 
 DB_PASS="${DB_PASS:-$(openssl rand -hex 16)}"
 
-if sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='$DB_USER'" | grep -q 1; then
+if sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='$DB_USER'" | grep 1 >/dev/null; then
     info "El rol $DB_USER ya existe; se actualiza su contrasena."
     sudo -u postgres psql -qc "ALTER ROLE \"$DB_USER\" WITH LOGIN PASSWORD '$DB_PASS';" >/dev/null
 else
     sudo -u postgres psql -qc "CREATE ROLE \"$DB_USER\" WITH LOGIN PASSWORD '$DB_PASS';" >/dev/null
 fi
 
-if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" | grep -q 1; then
+if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" | grep 1 >/dev/null; then
     # UTF8 explicito, no heredado de template1: sin esto la base sale con la
     # codificacion que initdb eligio segun el locale del sistema en el momento
     # de instalar postgresql, y en un servidor sin locale UTF-8 generado eso
@@ -616,7 +617,7 @@ es_config_de_fabrica() {
     [ -f /etc/squid/squid.conf ] || return 0
     [ -s /etc/squid/squid.conf ] || return 0
     grep -q "SquidManager" /etc/squid/squid.conf 2>/dev/null && return 1
-    head -3 /etc/squid/squid.conf 2>/dev/null | grep -qi "WELCOME TO SQUID" && return 0
+    head -3 /etc/squid/squid.conf 2>/dev/null | grep -i "WELCOME TO SQUID" >/dev/null && return 0
     [ -f /etc/squid/squid.conf.default ] && cmp -s /etc/squid/squid.conf /etc/squid/squid.conf.default && return 0
     return 1
 }
@@ -718,6 +719,22 @@ install -o root -g root -m 755 "$INSTALL_DIR/squid/disconnect_client.sh" \
     /usr/local/lib/squidmanager/disconnect_client.sh
 ok "Consolidacion mensual de logs archivados configurada"
 
+# Backup diario de la base de datos y purga mensual de la auditoria (auditoria 2026-12-24, OBS-2). El backup corre
+# como root desde una copia propiedad de root (no la del checkout); la purga, como el usuario de la aplicacion, que ya
+# puede leer el .env. No se pisa un /etc/cron.d/squidmanager que ya exista: puede estar editado.
+install -o root -g root -m 755 "$INSTALL_DIR/backup-database.sh" /usr/local/lib/squidmanager/backup-database.sh
+if [ ! -e /etc/cron.d/squidmanager ]; then
+    cat > /etc/cron.d/squidmanager <<EOF
+# SquidManager: copias y purga programadas por install-nativo.sh. Para cambiarlas, editar o borrar este archivo.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+30 2 * * * root PROJECT_DIR=$INSTALL_DIR /usr/local/lib/squidmanager/backup-database.sh >> /var/log/squidmanager-backup.log 2>&1
+0 3 1 * * ${APP_USER} cd $INSTALL_DIR/backend && set -a && . ../.env && set +a && .venv/bin/python -m scripts.purge_audit_log >> /tmp/squidmanager-purge.log 2>&1
+EOF
+    chmod 644 /etc/cron.d/squidmanager
+    ok "Backup diario (02:30) y purga mensual de la auditoria programados en /etc/cron.d/squidmanager"
+fi
+
 # ============================================
 # 7. Permisos del panel sobre Squid
 # ============================================
@@ -801,6 +818,8 @@ cd "$INSTALL_DIR/backend"
 chown "$APP_USER":"$(id -gn "$APP_USER")" "$INSTALL_DIR/backend"
 [ -d .venv ] && chown -R "$APP_USER":"$(id -gn "$APP_USER")" .venv
 como_app() { runuser -u "$APP_USER" -- env HOME=/tmp PIP_CACHE_DIR=/tmp/pip-cache-squidmgr "$@"; }
+python3 -c "import sys; sys.exit(sys.version_info < (3, 11))" \
+    || fail "Hace falta Python 3.11 o mas nuevo (este sistema tiene $(python3 -V 2>&1)). Ubuntu 22.04 trae 3.10: usa Ubuntu 24.04 o Debian 12."
 como_app python3 -m venv .venv
 como_app .venv/bin/pip install --quiet --upgrade pip
 # python-jose (y sus propias transitivas ecdsa/rsa) se reemplazo por PyJWT
@@ -852,6 +871,7 @@ CORS_ORIGINS=${CORS_ORIGINS:-}
 TRUSTED_PROXY_HOSTS=${TRUSTED_PROXY_HOSTS}
 DEBUG=${DEBUG}
 CONTACT_EMAIL=${CONTACT_EMAIL}
+SALIENTES_DENEGADAS=${SALIENTES_DENEGADAS:-169.254.0.0/16,fe80::/10,0.0.0.0/8}
 SQUID_CONFIG_PATH=/etc/squid/squid.conf
 WEB_PORT=${WEB_PORT}
 WEB_TLS_PORT=${WEB_TLS_PORT}
@@ -938,7 +958,7 @@ _NPM_LOG="$(mktemp)"
 rm -f "$_NPM_LOG"
 [ -f dist/index.html ] || fail "La compilacion no genero dist/index.html."
 rm -rf "$INSTALL_DIR/frontend/dist"
-cp -r dist "$INSTALL_DIR/frontend/dist"
+cp -R dist "$INSTALL_DIR/frontend/dist"
 chown -R root:root "$INSTALL_DIR/frontend/dist"
 cd "$INSTALL_DIR/frontend"
 rm -rf "$_BUILD_DIR" "${_NPM10_DIR:-}"
@@ -980,6 +1000,18 @@ if [ ! -s "$TLS_DIR/panel.crt" ] || [ ! -s "$TLS_DIR/panel.key" ]; then
     ok "Certificado autofirmado del panel creado en $TLS_DIR (puedes reemplazarlo por uno propio)"
 fi
 cat > /etc/nginx/sites-available/squidmanager <<EOF
+# X-Forwarded-Proto: el del proxy de confianza que termina TLS delante del panel (PANEL_PROXY_CONFIABLE, una red);
+# de cualquier otro cliente se ignora y vale el esquema real (auditoria 2026-12-24, DEP-9: antes siempre \$scheme,
+# es decir «http» detras de un terminador TLS).
+geo \$proxy_confiable {
+    default 0;
+    ${PANEL_PROXY_CONFIABLE:-127.0.0.1/32} 1;
+}
+map "\$proxy_confiable:\$http_x_forwarded_proto" \$proto_cliente {
+    "~^1:(?<p>https?)$" \$p;
+    default \$scheme;
+}
+
 server {
     listen ${WEB_PORT};
     listen [::]:${WEB_PORT};
@@ -1001,6 +1033,7 @@ server {
     add_header X-Frame-Options "DENY" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "same-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
 
     # Misma CSP que frontend/nginx.conf (modo Docker): faltaba aqui, y el
     # mismo panel quedaba con distinta postura de seguridad segun como se
@@ -1025,13 +1058,23 @@ server {
     }
 
     # Subidas de archivos: hasta 250m (acompaña MAX_UPLOAD_BYTES de acls.py y backup.py).
+    # Antes de aceptar un cuerpo de hasta 250 MB se comprueba la sesión (auditoría 2026-12-24, INJ-8): sin token
+    # válido, 401 sin leer el cuerpo.
+    location = /_sesion {
+        internal;
+        proxy_pass http://127.0.0.1:${API_PORT}/api/auth/me;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+    }
+
     location ~ ^/api/(acls/bulk-domains|backup/|kerberos/keytab|proxy-users/import) {
+        auth_request /_sesion;
         client_max_body_size 250m;
         proxy_pass http://127.0.0.1:${API_PORT};
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header X-Forwarded-Proto \$proto_cliente;
         proxy_read_timeout 600s;
     }
 
@@ -1040,7 +1083,7 @@ server {
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header X-Forwarded-Proto \$proto_cliente;
         # 600s: cubre dos casos que ya superaban los 120s originales -
         # reindexar la documentacion del Asistente de IA (llamada real a
         # Jina por fragmento, ~200 con el corpus actual, con su limite de
@@ -1060,6 +1103,7 @@ server {
         add_header X-Frame-Options "DENY" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "same-origin" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
         add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
         add_header Cache-Control "public, max-age=31536000, immutable" always;
         try_files \$uri =404;
@@ -1071,6 +1115,7 @@ server {
         add_header X-Frame-Options "DENY" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "same-origin" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
         add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
         add_header Cache-Control "no-cache, must-revalidate" always;
         try_files \$uri =404;
@@ -1082,6 +1127,7 @@ server {
         add_header X-Frame-Options "DENY" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "same-origin" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
         add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
         add_header Cache-Control "no-cache, must-revalidate" always;
         try_files \$uri \$uri/ /index.html;
@@ -1171,6 +1217,8 @@ fi
 # distinta.
 if curl -fsS -m 10 "http://127.0.0.1:${API_PORT}/health" >/dev/null 2>&1; then
     ok "La API responde en el puerto ${API_PORT}"
+    # El administrador ya existe: la contrasena inicial no se queda escrita en el .env (auditoria 2026-12-24, SEC-3).
+    sed -i '/^ADMIN_INITIAL_PASSWORD=/d' "$INSTALL_DIR/.env"
 else
     warn "La API no responde; revisa: journalctl -u squidmanager -n 50"
     FALLOS=$((FALLOS + 1))
@@ -1216,9 +1264,15 @@ else
     echo "  Panel:    https://${IP:-127.0.0.1}:${WEB_TLS_PORT}  (o http://${IP:-127.0.0.1}:${WEB_PORT})"
     echo "  Proxy:    ${IP:-127.0.0.1}:${PROXY_PORT}"
     echo "  Usuario:  admin"
-    echo "  Clave:    ${ADMIN_INITIAL_PASSWORD}"
-    echo
-    echo "  Se te pedira cambiarla en el primer acceso."
+    if [ "$_REINSTALACION" = "1" ]; then
+        # Tras la primera instalacion el .env ya no guarda la inicial (SEC-3): se entra con la que ya se tenia.
+        echo "  Clave:    la que ya tenias (si la perdiste: sudo ${INSTALL_DIR}/reset-admin-password.sh admin)"
+        echo
+    else
+        echo "  Clave:    ${ADMIN_INITIAL_PASSWORD}"
+        echo
+        echo "  Se te pedira cambiarla en el primer acceso."
+    fi
     echo
     echo "  El proxy EXIGE usuario y contrasena, y todavia no hay ninguno:"
     echo "  hasta que crees el primero en el panel (Usuarios > Nuevo usuario)"

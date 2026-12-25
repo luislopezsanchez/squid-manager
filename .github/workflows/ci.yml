@@ -23,6 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Sin 3.10: las dependencias exigen 3.11+, asi que Ubuntu 22.04 no sirve para el modo nativo (DOC-1).
         python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -39,9 +40,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      - name: "Lint (pyflakes: imports sin uso, nombres sin definir, claves repetidas)"
+      # Reglas en backend/ruff.toml: pyflakes, estilo, bugbear y bandit (auditoria 2026-12-24, SUP-6).
+      - name: "Lint (ruff: F, E, W, B, S)"
         working-directory: backend
-        run: ruff check app --select F
+        run: ruff check app
+
+      - name: Lint de los scripts de shell (shellcheck)
+        # Errores y avisos (no las sugerencias de estilo). shellcheck viene instalado en ubuntu-latest.
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck --severity=warning
 
       - name: Tests
         working-directory: backend
@@ -58,7 +64,8 @@ jobs:
         # fallaron por esto, sin ejecutar un solo test (auditoria
         # 2026-09-09, hallazgo 13-001). "python -m pytest" si agrega el
         # directorio actual, que es lo que hace que "import app" funcione.
-        run: python -m pytest tests/ -q --cov=app --cov-report=term:skip-covered
+        # Piso de cobertura (auditoria 2026-12-24, SUP-6): hoy 68 %; que no baje sin que nadie lo note.
+        run: python -m pytest tests/ -q --cov=app --cov-report=term:skip-covered --cov-fail-under=65
         # La cobertura es informativa (sin umbral): sirve para ver la tendencia y dónde faltan pruebas.
 
       - name: Auditoría de dependencias

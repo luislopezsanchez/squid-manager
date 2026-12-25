@@ -81,6 +81,8 @@ def _validar_url_base(provider: str, base_url: str | None) -> str | None:
     import re
     if not re.match(r"^https?://[^\s/@]+(:\d+)?(/\S*)?$", url):
         raise HTTPException(400, detail="La URL base debe empezar por http:// o https:// y no puede llevar usuario ni contraseña.")
+    from app.utils import destinos
+    destinos.comprobar(url, "proveedor de IA")
     return url
 
 

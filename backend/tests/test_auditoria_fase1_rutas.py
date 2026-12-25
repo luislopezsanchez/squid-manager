@@ -20,6 +20,7 @@ PUBLICAS = {("POST", "/api/auth/login"), ("GET", "/"), ("GET", "/health")}
 ESCRITURAS_DE_LECTOR = {
     ("PUT", "/api/admins/change-password"), ("PUT", "/api/self/change-password"),
     ("POST", "/api/ai/preguntar"), ("POST", "/api/contact"),
+    ("POST", "/api/auth/logout"),   # cerrar la propia sesion (ACC-3); ademas, llamarla invalidaria el token del barrido
 }
 SOLO_SUPERADMIN = {
     ("POST", "/api/backup/restore"), ("POST", "/api/backup/restore-v2"), ("POST", "/api/backup/export-v2"),

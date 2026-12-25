@@ -50,6 +50,8 @@ FORMATO = "squidmanager-backup"
 VERSION_FORMATO = 2
 MAX_PAQUETE_BYTES = 512 * 1024 * 1024
 MAX_PARTE_BYTES = 256 * 1024 * 1024  # una parte descomprimida (una lista enorme de dominios)
+# Todas las partes juntas, descomprimidas: se cargan a la vez en un contenedor de 512 MB (auditoría 2026-12-24, INJ-8).
+MAX_TOTAL_BYTES = 320 * 1024 * 1024
 
 
 def _gunzip_acotado(blob: bytes) -> bytes:
@@ -321,6 +323,9 @@ def leer_paquete(datos: bytes, passphrase: str | None = None) -> Paquete:
             f"Este backup es de un formato más nuevo (v{manifest.get('version_formato')}) que el que entiende esta versión "
             f"({VERSION_FORMATO}). Actualiza este SquidManager antes de restaurarlo.")
 
+    total = sum(z.getinfo(n).file_size for n in manifest.get("sha256", {}) if n in z.namelist())
+    if total > MAX_TOTAL_BYTES:
+        raise BackupError("El backup descomprimido es demasiado grande.")
     partes = {n: _leer(n) for n in manifest.get("sha256", {})}
     for nombre, esperado in manifest.get("sha256", {}).items():
         if _sha256(partes[nombre]) != esperado:
@@ -363,7 +368,7 @@ def _validar_setting(clave: str, valor: str) -> str:
     from app.services.auth_exempt_service import parsear_lista as p_exentos, validar_dominios
     from app.services.dns_service import parsear_lista as p_dns, validar_servidores
     from app.services.origenes_service import parsear_lista as p_orig, validar_origenes
-    from app.services.squid_names import validate_value
+    from app.services.squid_names import validate_setting_value
 
     valor = valor or ""
     try:
@@ -384,7 +389,7 @@ def _validar_setting(clave: str, valor: str) -> str:
                 if not re.fullmatch(r"\d{1,5}(-\d{1,5})?", t):
                     raise BackupError(f"Ajuste «{clave}»: «{t}» no es un puerto válido.")
         elif clave != "ssl_bump_exclude" and valor:
-            valor = validate_value(valor, field=f"valor de «{clave}»")
+            valor = validate_setting_value(clave, valor, field=f"valor de «{clave}»")
     except HTTPException as e:
         raise BackupError(f"Ajuste «{clave}»: {e.detail}")
     return valor
@@ -526,7 +531,7 @@ def restaurar(db, paquete: Paquete, modo: str = "combinar", simular: bool = True
                 blob = paquete.listas.get(f["name"])
                 if blob is not None:
                     texto = _gunzip_acotado(blob).decode("utf-8", errors="replace")
-                    lista = [l.strip() for l in texto.splitlines() if l.strip()]
+                    lista = [l.strip() for l in texto.splitlines() if l.strip()]  # noqa: E741 - nombre de una letra en una comprensión
                     from app.services.squid_service import hash_domain_list
                     obj.line_count = len(lista)
                     obj.content_hash = hash_domain_list(lista)

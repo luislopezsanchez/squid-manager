@@ -9,6 +9,7 @@ sigue usando la del sistema, como antes.
 
 Se guarda en `app_settings` (clave `timezone`).
 """
+import logging
 import time
 import threading
 from datetime import datetime, timezone
@@ -17,6 +18,8 @@ from zoneinfo import ZoneInfo, available_timezones
 from sqlalchemy import text
 
 from app.database import SessionLocal
+
+logger = logging.getLogger(__name__)
 
 _CLAVE = "timezone"
 _lock = threading.Lock()
@@ -59,8 +62,8 @@ def get_tz():
     if n:
         try:
             return ZoneInfo(n)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Zona horaria configurada no válida; se usa la del sistema: %s", e)
     return datetime.now().astimezone().tzinfo
 
 

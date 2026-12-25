@@ -22,6 +22,13 @@ from app.services import metrics_service, rollup_service
 from app.services import timezone_service as tzs
 from app.services.quota_service import cuotas_excedidas
 
+
+def _esc(v) -> str:
+    """Usuario o dominio del log dentro de un Paragraph: ReportLab interpreta su marcado (<img>, <a>...); sin escapar,
+    un nombre así rompía el informe o metía marcado (auditoría 2026-12-24, INJ-6)."""
+    from xml.sax.saxutils import escape
+    return escape(str(v))
+
 _AZUL = colors.HexColor("#0B497C")
 _NARANJA = colors.HexColor("#E0A036")
 _ROJO = colors.HexColor("#C0392B")
@@ -277,7 +284,7 @@ def generar_pdf_actividad(ventana: str | None, db=None, idioma: str = "es",
     tarjetas = [(str(totales["usuarios"]["count"]), t["k_usuarios"]), (str(totales["dominios"]["count"]), t["k_sitios"]),
                 (_formatear_bytes(totales["usuarios"]["bytes"]), t["k_datos"]), (f"{pet:,}".replace(",", "."), t["k_pet"]),
                 (f"{bloq:,}".replace(",", "."), t["k_bloq"]), (pct, t["k_pct"])]
-    celdas = [[[Paragraph(v, e_kv), Paragraph(l, e_kl)] for v, l in tarjetas[i:i + 3]] for i in (0, 3)]
+    celdas = [[[Paragraph(v, e_kv), Paragraph(l, e_kl)] for v, l in tarjetas[i:i + 3]] for i in (0, 3)]  # noqa: E741 - nombre de una letra en una comprensión
     kp = Table(celdas, colWidths=[ancho / 3] * 3, rowHeights=[1.45 * cm, 1.45 * cm])
     kp.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F0F6FB")), ("BOX", (0, 0), (-1, -1), 3, colors.white),
                             ("INNERGRID", (0, 0), (-1, -1), 3, colors.white), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
@@ -285,14 +292,14 @@ def generar_pdf_actividad(ventana: str | None, db=None, idioma: str = "es",
 
     destacados = []
     if usuarios and totales["usuarios"]["bytes"]:
-        destacados.append(t["l_usuarios"].format(u=usuarios[0]["user"], p=round(usuarios[0]["bytes"] / totales["usuarios"]["bytes"] * 100)))
+        destacados.append(t["l_usuarios"].format(u=_esc(usuarios[0]["user"]), p=round(usuarios[0]["bytes"] / totales["usuarios"]["bytes"] * 100)))
     if serie_tr and max(v for _, v in serie_tr) > 0:
         n, v = max(serie_tr, key=lambda x: x[1])
         destacados.append(t["l_pico"].format(t=n, v=_formatear_bytes(v * 1048576)))
     if dominios and totales["dominios"]["requests"]:
-        destacados.append(t["l_sitios"].format(d=dominios[0]["domain"], p=round(dominios[0]["requests"] / totales["dominios"]["requests"] * 100)))
+        destacados.append(t["l_sitios"].format(d=_esc(dominios[0]["domain"]), p=round(dominios[0]["requests"] / totales["dominios"]["requests"] * 100)))
     if bloqueados_dominio:
-        destacados.append(t["l_bloq"].format(d=bloqueados_dominio[0]["domain"], n=bloqueados_dominio[0]["requests"]))
+        destacados.append(t["l_bloq"].format(d=_esc(bloqueados_dominio[0]["domain"]), n=bloqueados_dominio[0]["requests"]))
     if ips:
         destacados.append(t["l_ips"].format(n=len(ips), m=max(len(r["usuarios"]) for r in ips)))
     if excedidas:
@@ -334,12 +341,12 @@ def generar_pdf_actividad(ventana: str | None, db=None, idioma: str = "es",
     # --- Sitios ---
     filas = [["#", t["dominio"], t["pet"], t["datos"]]] + [[str(i), d["domain"], str(d["requests"]), _formatear_bytes(d["bytes"])] for i, d in enumerate(dominios, 1)]
     seccion("sitios", f"{t['sitios']} — {t['tot_d'].format(r=totales['dominios']['requests'], n=totales['dominios']['count'])}",
-            t["l_sitios"].format(d=dominios[0]["domain"], p=round(dominios[0]["requests"] / max(totales["dominios"]["requests"], 1) * 100)) if dominios else "",
+            t["l_sitios"].format(d=_esc(dominios[0]["domain"]), p=round(dominios[0]["requests"] / max(totales["dominios"]["requests"], 1) * 100)) if dominios else "",
             serie_si, colors.HexColor("#2E93BC"), t["g_sitios"], filas, [0.6 * cm, w - 4.1 * cm, 1.5 * cm, 2 * cm])
     # --- Sitios bloqueados ---
     filas = [["#", t["dominio"], t["den"]]] + [[str(i), d["domain"], str(d["requests"])] for i, d in enumerate(bloqueados_dominio, 1)]
     seccion("bloq", f"{t['bloq']} — {t['tot_b'].format(r=totales['dominios_bloqueados']['requests'], n=totales['dominios_bloqueados']['count'])}",
-            t["l_bloq"].format(d=bloqueados_dominio[0]["domain"], n=bloqueados_dominio[0]["requests"]) if bloqueados_dominio else "",
+            t["l_bloq"].format(d=_esc(bloqueados_dominio[0]["domain"]), n=bloqueados_dominio[0]["requests"]) if bloqueados_dominio else "",
             serie_bl, _ROJO, t["g_bloq"], filas, [0.6 * cm, w - 2.6 * cm, 2 * cm])
     # --- Usuarios con más bloqueos ---
     filas = [["#", t["usuario"], t["bloqueos"], t["cuenta"]]]
@@ -347,7 +354,7 @@ def generar_pdf_actividad(ventana: str | None, db=None, idioma: str = "es",
         filas.append([str(i), u["user"], str(u["blocked_requests"]), {"disabled": t["deshab"], "enabled": t["activa_c"], "unknown": "—"}[u["account_status"]]])
     bu = bloqueados_usuario["users"]
     seccion("bloq_u", f"{t['bloq_u']} — {t['tot_bu'].format(r=totales['usuarios_bloqueados_requests'], a=bloqueados_usuario['anonymous_blocked'])}",
-            t["l_bloq_u"].format(u=bu[0]["user"], n=bu[0]["blocked_requests"]) if bu else "",
+            t["l_bloq_u"].format(u=_esc(bu[0]["user"]), n=bu[0]["blocked_requests"]) if bu else "",
             serie_bu, _ROJO, t["g_bloq_u"], filas, [0.6 * cm, w - 4.1 * cm, 1.5 * cm, 2 * cm])
     # --- IPs compartidas (tabla ancha: va debajo de la gráfica) ---
     filas = [["#", t["ip"], t["usuarios_h"], t["pet"], t["visto"]]]

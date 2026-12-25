@@ -15,6 +15,18 @@ map "$remote_addr:${WEB_HTTP_REDIRECT}:$uri" $redirigir_https {
     default          0;
 }
 
+# X-Forwarded-Proto: el del proxy de confianza que termina TLS delante del panel (PANEL_PROXY_CONFIABLE, una red);
+# de cualquier otro cliente se ignora y vale el esquema real (auditoria 2026-12-24, DEP-9: antes siempre $scheme,
+# es decir «http» detras de un terminador TLS).
+geo $proxy_confiable {
+    default 0;
+    ${PANEL_PROXY_CONFIABLE} 1;
+}
+map "$proxy_confiable:$http_x_forwarded_proto" $proto_cliente {
+    "~^1:(?<p>https?)$" $p;
+    default $scheme;
+}
+
 server {
     listen 80;
     listen [::]:80;

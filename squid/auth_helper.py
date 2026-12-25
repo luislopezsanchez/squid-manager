@@ -284,20 +284,12 @@ def handle(line):
     raw_user = parts[0]
     raw_pass = parts[1] if len(parts) > 1 else ""
 
-    # Squid escapa en %XX los valores con espacios o caracteres especiales.
-    # Se prueba primero el valor decodificado y, si no cuadra, el literal:
-    # así funciona tanto con Squid escapando como sin escapar.
-    candidates = []
-    decoded = (unquote(raw_user), unquote(raw_pass))
-    candidates.append(decoded)
-    if (raw_user, raw_pass) != decoded:
-        candidates.append((raw_user, raw_pass))
-
-    for username, password in candidates:
-        if not username:
-            continue
-        if authenticate(username, password):
-            return "OK"
+    # Squid siempre escapa en %XX usuario y contraseña al pasarlos al helper. Solo se acepta la forma decodificada:
+    # probar también la literal dejaba entrar a «a%2Eb» como «a.b»... con un nombre que no coincide con las ACL
+    # proxy_auth ni con las cuotas, que Squid aplica sobre el nombre decodificado (auditoria 2026-12-24, FUN-4).
+    username, password = unquote(raw_user), unquote(raw_pass)
+    if username and authenticate(username, password):
+        return "OK"
     return "ERR"
 
 

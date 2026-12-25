@@ -110,8 +110,8 @@ actualizar_con() {  # $1: descripcion  $2: archivo a tocar  $3: texto a anadir
     [ "$actual" = "False ok $nuevo" ] || fallar "«Actualizar ahora» no se aplico en ${TIMEOUT_ACTUALIZACION}s (ultimo estado: $actual)"
 
     [ "$(git -C "$INSTALL_DIR" rev-parse --short HEAD)" = "$nuevo" ] || fallar "el checkout no esta en el commit nuevo"
-    for _ in $(seq 1 30); do SALUD 2>/dev/null | grep -q "\"commit\":\"$nuevo\"" && break; sleep 4; done
-    SALUD | grep -q "\"commit\":\"$nuevo\"" || fallar "el backend no corre el commit nuevo"
+    for _ in $(seq 1 30); do SALUD 2>/dev/null | grep "\"commit\":\"$nuevo\"" >/dev/null && break; sleep 4; done
+    SALUD | grep "\"commit\":\"$nuevo\"" >/dev/null || fallar "el backend no corre el commit nuevo"
     systemctl is-active --quiet squid squidmanager nginx postgresql || fallar "algun servicio no quedo activo tras actualizar"
 }
 

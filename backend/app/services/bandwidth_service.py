@@ -72,7 +72,7 @@ def nombre_acl_tipo(clave: str) -> str:
 def nombre_acl_usuario(username: str) -> str:
     """Nombre de ACL estable para un usuario: los usernames admiten '.', las
     ACLs de Squid no, así que se usa un resumen del nombre."""
-    return "bw_usr_" + hashlib.sha1(username.encode("utf-8")).hexdigest()[:10]
+    return "bw_usr_" + hashlib.sha1(username.encode("utf-8")).hexdigest()[:10]  # noqa: S324 - no es para seguridad (Digest exige MD5; nombre de ACL)
 
 
 def _regex_extensiones(exts: list[str]) -> str:

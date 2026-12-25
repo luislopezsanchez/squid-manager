@@ -10,6 +10,9 @@ from app.routes import auth as rutas_auth
 
 
 class _DBFalsa:
+    def query(self, *_a):  # login comprueba si la cuenta existe (ACC-4): aqui nunca
+        return N(filter=lambda *_a: N(first=lambda: None))
+
     def add(self, *a):
         pass
 

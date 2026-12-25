@@ -37,6 +37,8 @@ fi
 # .update_state.json (en su sitio, sin temporal + rename): el directorio no es suyo (auditoria 2026-12-24, DEP-2)
 # y el .env tampoco (DEP-3): el puerto publicado lo cambia el servicio de actualizacion, que corre como root.
 if [ -n "${PROJECT_DIR:-}" ] && [ -d "$PROJECT_DIR" ]; then
+    # El repo montado es de otro usuario: git solo lo lee si se autoriza ese directorio, y solo ese (DEP-8).
+    gosu squidmgr git config --global safe.directory "$PROJECT_DIR"
     [ -e "$PROJECT_DIR/.update_state.json" ] || install -m 644 /dev/null "$PROJECT_DIR/.update_state.json"
     [ -L "$PROJECT_DIR/.update_state.json" ] || chown squidmgr:proxy "$PROJECT_DIR/.update_state.json"
 fi

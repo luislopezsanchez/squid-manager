@@ -71,9 +71,22 @@ def _leer_csv(datos: bytes) -> list[list[str]]:
     return [[c.strip() for c in fila] for fila in csv.reader(io.StringIO(texto), dialecto)]
 
 
+MAX_XLSX_DESCOMPRIMIDO = 64 * 1024 * 1024
+
+
 def _leer_xlsx(datos: bytes) -> list[list[str]]:
+    import zipfile
+
     from openpyxl import load_workbook
 
+    # Un XLSX es un zip: se mira cuánto ocupa descomprimido antes de abrirlo, porque openpyxl no pone límite
+    # (auditoría 2026-12-24, INJ-8).
+    try:
+        descomprimido = sum(i.file_size for i in zipfile.ZipFile(io.BytesIO(datos)).infolist())
+    except zipfile.BadZipFile:
+        raise ValueError("El archivo no es un XLSX válido.")
+    if descomprimido > MAX_XLSX_DESCOMPRIMIDO:
+        raise ValueError("El XLSX descomprimido es demasiado grande.")
     wb = load_workbook(io.BytesIO(datos), read_only=True, data_only=True)
     ws = wb.active
     filas = []

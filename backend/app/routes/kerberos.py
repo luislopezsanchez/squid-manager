@@ -206,7 +206,7 @@ def get_ad_setup_script(
     # llega al script.
     _validar_realm_fqdn(config.realm, config.proxy_fqdn)
 
-    env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)))
+    env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)))  # noqa: S701 - genera configuración de Squid/Kerberos, no HTML
     template = env.get_template("kerberos_ad_setup.ps1.j2")
     contenido_ps1 = template.render(
         realm=config.realm,

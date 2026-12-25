@@ -82,6 +82,8 @@ def update_config(
         raise HTTPException(400, detail="El facility no es válido: usa local0 (recomendado) u otro de la lista.")
     if data.enabled and not data.host:
         raise HTTPException(400, detail="Hace falta un host de destino para habilitar el reenvío")
+    from app.utils import destinos
+    destinos.comprobar(data.host or "", "servidor syslog")
 
     config = _get_or_create_config(db)
     was_enabled = config.enabled
@@ -113,6 +115,8 @@ def test_syslog(
     """Envía un mensaje de prueba al destino indicado, sin necesidad de
     guardar la configuración antes — así se puede probar un host antes de
     activarlo de verdad."""
+    from app.utils import destinos
+    destinos.comprobar(data.host or "", "servidor syslog")
     ok, message = send_test_message(SyslogConfig(
         host=data.host, port=data.port, protocol=data.protocol,
         rfc_format=data.rfc_format, facility=data.facility, log_format=data.log_format,

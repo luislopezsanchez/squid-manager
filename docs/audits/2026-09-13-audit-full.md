@@ -4,7 +4,7 @@
 |---|---|
 | **Modo** | full |
 | **Alcance** | `pruebas` @ `4d06a8d` (recién fusionada con `main`) — todo el repositorio, con muestreo dirigido por las 14 dimensiones |
-| **Entorno de verificación** | VM Ubuntu 24.04 nativa (192.168.145.135), reinstalada desde cero en la sesión inmediatamente anterior; desarrollo en Windows |
+| **Entorno de verificación** | VM Ubuntu 24.04 nativa (192.0.2.135), reinstalada desde cero en la sesión inmediatamente anterior; desarrollo en Windows |
 | **Stack detectado** | Backend FastAPI/Python 3.12 + SQLAlchemy/Alembic sobre PostgreSQL+pgvector; frontend React 18/Vite/TypeScript; despliegue nativo (systemd) o Docker; Squid 6.14 como proxy gestionado |
 | **Auditoría previa** | Ninguna — primera auditoría del proyecto |
 

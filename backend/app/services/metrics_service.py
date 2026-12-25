@@ -19,6 +19,7 @@ from pathlib import Path
 from collections import Counter, defaultdict, deque
 from datetime import datetime
 
+from app.services.timezone_service import get_tz
 from app.services.runtime import get_runtime
 
 logger = logging.getLogger(__name__)
@@ -282,7 +283,7 @@ def _update_network_buffer(extra: dict | None = None) -> dict:
 
     point = {
         "timestamp": now,
-        "time": datetime.fromtimestamp(now).strftime("%H:%M:%S"),
+        "time": datetime.fromtimestamp(now, get_tz()).strftime("%H:%M:%S"),
         "rx_bytes_per_second": stats["rx_bytes_per_second"],
         "tx_bytes_per_second": stats["tx_bytes_per_second"],
         "rx_total": stats["rx_total"],
@@ -774,8 +775,8 @@ def get_system_metrics() -> dict:
                     "used": total - available,
                     "percent": round((total - available) / total * 100, 1) if total > 0 else 0,
                 }
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug("No se pudo leer la memoria: %s", e)
 
     try:
         with open("/proc/loadavg", "r") as f:
@@ -783,8 +784,8 @@ def get_system_metrics() -> dict:
             metrics["cpu"]["load_1"] = float(parts[0])
             metrics["cpu"]["load_5"] = float(parts[1])
             metrics["cpu"]["load_15"] = float(parts[2])
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug("No se pudo leer la carga del sistema: %s", e)
 
     try:
         import shutil
@@ -795,8 +796,8 @@ def get_system_metrics() -> dict:
             "free": usage.free,
             "percent": round(usage.used / usage.total * 100, 1) if usage.total > 0 else 0,
         }
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug("No se pudo leer el uso de disco: %s", e)
 
     # SWAP del sistema: si el servidor swapea, el proxy se arruina. Se lee
     # de /proc/meminfo igual que la RAM -- SwapTotal y SwapFree.
@@ -1110,7 +1111,7 @@ def get_recent_connections(limit: int = 20) -> list[dict]:
     recent = entries[-limit:]
     return [
         {
-            "time": datetime.fromtimestamp(e["timestamp"]).strftime("%H:%M:%S"),
+            "time": datetime.fromtimestamp(e["timestamp"], get_tz()).strftime("%H:%M:%S"),
             "ip": e["client_ip"],
             "user": e["user"] or "-",
             "method": e["method"],
@@ -1162,7 +1163,7 @@ def get_detalle(
     entries = entries[-limit:]
     return [
         {
-            "time": datetime.fromtimestamp(e["timestamp"]).strftime("%Y-%m-%d %H:%M:%S"),
+            "time": datetime.fromtimestamp(e["timestamp"], get_tz()).strftime("%Y-%m-%d %H:%M:%S"),
             "user": e["user"] or "-",
             "domain": e["domain"],
             "method": e["method"],
@@ -1282,7 +1283,7 @@ def get_volumen_por_periodo(seconds: int | None = None) -> dict:
     grupos: dict[float, dict] = {}
     for e in entries:
         if granularidad == "dia":
-            dt = datetime.fromtimestamp(e["timestamp"]).replace(hour=0, minute=0, second=0, microsecond=0)
+            dt = datetime.fromtimestamp(e["timestamp"], get_tz()).replace(hour=0, minute=0, second=0, microsecond=0)
             clave = dt.timestamp()
         else:
             clave = (int(e["timestamp"]) // ancho) * ancho
@@ -1360,5 +1361,5 @@ def get_dashboard(db=None) -> dict:
         # del donut de "Usuarios conectados ahora" haría que el círculo
         # nunca pueda llegar al 100% aunque estén todos los que SÍ pueden
         # navegar en línea a la vez.
-        "total_proxy_users": db.query(ProxyUser).filter(ProxyUser.enabled == True).count() if db else 0,
+        "total_proxy_users": db.query(ProxyUser).filter(ProxyUser.enabled.is_(True)).count() if db else 0,
     }

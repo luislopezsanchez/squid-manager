@@ -14,6 +14,8 @@ import threading
 from pathlib import Path
 from datetime import datetime
 
+from app.services.timezone_service import get_tz
+
 logger = logging.getLogger(__name__)
 
 ACCESS_LOG_PATH = "/var/log/squid/access.log"
@@ -118,7 +120,12 @@ def fin_del_log() -> int:
         return 0
 
 
-def read_new_lines(offset: int) -> tuple[list[str], int]:
+# Inode del access.log que vio cada seguidor en su última pasada (auditoría 2026-12-24, DAT-7). Solo en memoria:
+# shortcut: tras reiniciar el backend la primera rotación se detecta por tamaño, como antes; persistirlo si hiciera falta.
+_inodo_visto: dict[str, int] = {}   # "seguidor:ruta" -> inode
+
+
+def read_new_lines(offset: int, quien: str = "") -> tuple[list[str], int]:
     """Lee las líneas nuevas del access.log desde `offset` -para un
     seguidor tipo `tail -f` que necesita saber exactamente qué es nuevo
     desde la última pasada (reenvío a syslog, acumulador de cuotas de
@@ -134,13 +141,23 @@ def read_new_lines(offset: int) -> tuple[list[str], int]:
     if not p.exists():
         return [], offset
 
-    size = p.stat().st_size
-    if size < offset:
-        offset = 0
-
     # Como mucho _MAX_BYTES por pasada (auditoría 2026-12-24, REN-1); la última línea, si está a medio escribir, se
     # deja para la próxima pasada en vez de reenviarla partida.
-    from app.services.rollup_service import _leer_lineas_desde
+    from app.services.rollup_service import _leer_lineas_desde, _rotados
+
+    st = p.stat()
+    clave = f"{quien}:{p}"
+    previo = _inodo_visto.get(clave)
+    _inodo_visto[clave] = st.st_ino
+    if previo is not None and previo != st.st_ino:
+        # Rotó: lo que quedaba por leer del archivo anterior está en el rotado con ese inode (DAT-7: antes se perdía).
+        for _, ruta in reversed(_rotados()):
+            if not ruta.endswith(".gz") and Path(ruta).stat().st_ino == previo:
+                lineas, _ = _leer_lineas_desde(ruta, offset)
+                return lineas, 0
+        offset = 0
+    elif st.st_size < offset:   # truncado en el sitio (copytruncate)
+        offset = 0
     return _leer_lineas_desde(str(p), offset)
 
 
@@ -170,7 +187,7 @@ def parse_line(line: str) -> dict | None:
 
     return {
         "timestamp": float(m.group(1)),
-        "time": datetime.fromtimestamp(float(m.group(1))).strftime("%Y-%m-%d %H:%M:%S"),
+        "time": datetime.fromtimestamp(float(m.group(1)), get_tz()).strftime("%Y-%m-%d %H:%M:%S"),  # DAT-8: zona configurada
         "elapsed_ms": int(m.group(2)),
         "client_ip": m.group(3),
         "action": action,

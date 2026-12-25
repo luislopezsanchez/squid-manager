@@ -98,11 +98,14 @@ def quitar_entradas_des(data: bytes) -> bytes:
             pos += longitud
 
             epos = 0
-            (num_componentes,) = struct.unpack_from(">H", entrada, epos); epos += 2
-            (largo_reino,) = struct.unpack_from(">H", entrada, epos); epos += 2
+            (num_componentes,) = struct.unpack_from(">H", entrada, epos)
+            epos += 2
+            (largo_reino,) = struct.unpack_from(">H", entrada, epos)
+            epos += 2
             epos += largo_reino
             for _ in range(num_componentes):
-                (largo_comp,) = struct.unpack_from(">H", entrada, epos); epos += 2
+                (largo_comp,) = struct.unpack_from(">H", entrada, epos)
+                epos += 2
                 epos += largo_comp
             epos += 4  # name_type (uint32, solo en formato 0x0502)
             epos += 4  # timestamp

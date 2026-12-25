@@ -10,7 +10,7 @@ class AdminLogin(BaseModel):
 
 class Token(BaseModel):
     access_token: str
-    token_type: str = "bearer"
+    token_type: str = "bearer"  # noqa: S105 - constante sin secreto
     # El frontend usa estos dos campos para decidir qué mostrar: si hay que
     # forzar el cambio de contraseña y qué acciones habilitar según el rol.
     must_change_password: bool = False

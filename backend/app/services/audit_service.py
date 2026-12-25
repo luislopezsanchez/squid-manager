@@ -2,7 +2,7 @@
 
 Los logs de Squid —el dato más sensible que maneja este sistema, el
 historial de navegación de personas identificadas— sí tienen retención:
-rotación diaria y 7 días, vía `squid/squid-logrotate` (documentado en
+rotación diaria y 30 días, vía `squid/squid-logrotate` (documentado en
 docs/production.md). El `audit_log` (quién cambió qué ajuste y cuándo)
 se había quedado fuera de ese criterio y crecía sin límite.
 

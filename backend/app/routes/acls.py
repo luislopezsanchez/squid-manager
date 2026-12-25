@@ -17,7 +17,7 @@ from app.services.config_state import mark_dirty
 from app.services.squid_names import (
     validate_name, validate_acl_type, validate_value, validar_lista_por_tipo,
     TIPOS_CARGA_MASIVA, TIPOS_DOMINIO,
-    ensure_not_referenced, find_references,
+    ensure_not_referenced,
 )
 
 def _sin_comillas(valor: str) -> None:
@@ -120,8 +120,9 @@ def list_unused_acls(
     Una ACL por sí sola no bloquea nada: hasta que una regla de acceso la
     referencia, no tiene ningún efecto sobre el tráfico.
     """
-    acls = db.query(Acl).options(defer(Acl.value)).order_by(Acl.name).all()
-    return [a.name for a in acls if not find_references(db, a.name)]
+    from app.services.squid_names import usos_de_todas
+    usadas = usos_de_todas(db)   # una pasada para todas (REN-4: antes dos consultas por ACL)
+    return [n for (n,) in db.query(Acl.name).order_by(Acl.name).all() if n not in usadas]
 
 
 @router.post("/", response_model=AclResponse, status_code=201)

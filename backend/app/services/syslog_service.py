@@ -161,14 +161,14 @@ def _forwarder_loop():
                 # líneas para cuando se habilite, así que se sigue avanzando
                 # el offset para no reenviar de golpe todo lo perdido mientras
                 # estuvo apagado.
-                lines, offset = read_new_lines(offset)
+                lines, offset = read_new_lines(offset, "syslog")
                 _save_offset(offset)
                 time.sleep(_POLL_SECONDS)
                 continue
 
-            lines, new_offset = read_new_lines(offset)
+            lines, new_offset = read_new_lines(offset, "syslog")
             if lines:
-                entries = [e for e in (parse_line(l) for l in lines) if e]
+                entries = [e for e in (parse_line(l) for l in lines) if e]  # noqa: E741 - nombre de una letra en una comprensión
                 sent = _forward_batch(entries, config)
                 if sent < len(entries):
                     logger.warning(f"Syslog: solo se reenviaron {sent} de {len(entries)} líneas de este lote")

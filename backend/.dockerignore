@@ -1,0 +1,10 @@
+# Auditoria 2026-12-24, DEP-8: fuera de la imagen lo que no se ejecuta.
+tests/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+.venv/
+venv/
+.env
+*.log

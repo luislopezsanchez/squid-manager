@@ -84,6 +84,8 @@ def test_contador_de_fallos_no_registra_nada_por_leerlo():
 class _DBFalsa:
     def add(self, _): pass
     def commit(self): pass
+    # ACC-4: login mira si la cuenta existe; aqui existe, para probar el saneado del nombre.
+    def query(self, *_a): return N(filter=lambda *_a: N(first=lambda: (1,)))
 
 
 def _fallar(monkeypatch, usuario="admin"):
