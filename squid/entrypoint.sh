@@ -79,10 +79,10 @@ done
 
 mkdir -p /etc/squid/icons /etc/squid/errors
 if [ ! -f /etc/squid/icons/README ]; then
-    cp -r /opt/squid-defaults/icons/* /etc/squid/icons/ 2>/dev/null || true
+    cp -R /opt/squid-defaults/icons/* /etc/squid/icons/ 2>/dev/null || true
 fi
 if [ ! -d /etc/squid/errors/en ]; then
-    cp -r /opt/squid-defaults/errors/* /etc/squid/errors/ 2>/dev/null || true
+    cp -R /opt/squid-defaults/errors/* /etc/squid/errors/ 2>/dev/null || true
 fi
 
 # ============================================

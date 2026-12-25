@@ -531,7 +531,7 @@ def restaurar(db, paquete: Paquete, modo: str = "combinar", simular: bool = True
                 blob = paquete.listas.get(f["name"])
                 if blob is not None:
                     texto = _gunzip_acotado(blob).decode("utf-8", errors="replace")
-                    lista = [l.strip() for l in texto.splitlines() if l.strip()]
+                    lista = [l.strip() for l in texto.splitlines() if l.strip()]  # noqa: E741 - nombre de una letra en una comprensión
                     from app.services.squid_service import hash_domain_list
                     obj.line_count = len(lista)
                     obj.content_hash = hash_domain_list(lista)

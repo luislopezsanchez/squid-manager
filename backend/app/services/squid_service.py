@@ -615,7 +615,7 @@ _apply_lock = threading.Lock()
 
 def _lineas_cache_dir(texto: str) -> list[str]:
     """Las directivas `cache_dir` de un squid.conf, normalizadas (espacios colapsados)."""
-    return sorted(" ".join(l.split()) for l in texto.splitlines() if l.strip().startswith("cache_dir "))
+    return sorted(" ".join(l.split()) for l in texto.splitlines() if l.strip().startswith("cache_dir "))  # noqa: E741 - nombre de una letra en una comprensión
 
 
 def apply_squid_config(db) -> dict:

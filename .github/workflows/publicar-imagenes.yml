@@ -141,13 +141,18 @@ jobs:
 
       - name: Calcular la version
         id: version
+        # El nombre de la etiqueta lo elige quien la empuja: se valida antes de usarlo y nunca se interpola con
+        # ${{ }} dentro de un run (auditoria 2026-12-24, SUP-6).
         run: |
           v="${GITHUB_REF#refs/tags/v}"
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Etiqueta no valida: v$v" >&2; exit 1; }
           echo "v=$v" >> "$GITHUB_OUTPUT"
 
       - name: Poner latest y la version a las tres imagenes
+        env:
+          VERSION: ${{ steps.version.outputs.v }}
         run: |
           for s in backend squid frontend; do
             origen="${REGISTRO}/squid-manager-${s}:sha-${GITHUB_SHA}"
-            docker buildx imagetools create -t "${REGISTRO}/squid-manager-${s}:${{ steps.version.outputs.v }}" -t "${REGISTRO}/squid-manager-${s}:latest" "$origen"
+            docker buildx imagetools create -t "${REGISTRO}/squid-manager-${s}:${VERSION}" -t "${REGISTRO}/squid-manager-${s}:latest" "$origen"
           done

@@ -24,12 +24,12 @@ def _read_pem():
 
 
 def _pem_lines(pem):
-    return [l.strip() for l in pem.splitlines() if l.strip()]
+    return [l.strip() for l in pem.splitlines() if l.strip()]  # noqa: E741 - nombre de una letra en una comprensión
 
 
 def _der_base64(pem):
     """Extrae el cuerpo base64 (DER) del PEM, sin los marcadores BEGIN/END."""
-    return "".join(l for l in _pem_lines(pem) if not l.startswith("-----"))
+    return "".join(l for l in _pem_lines(pem) if not l.startswith("-----"))  # noqa: E741 - nombre de una letra en una comprensión
 
 
 def generate_bat_installer():

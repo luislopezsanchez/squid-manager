@@ -284,7 +284,7 @@ def generar_pdf_actividad(ventana: str | None, db=None, idioma: str = "es",
     tarjetas = [(str(totales["usuarios"]["count"]), t["k_usuarios"]), (str(totales["dominios"]["count"]), t["k_sitios"]),
                 (_formatear_bytes(totales["usuarios"]["bytes"]), t["k_datos"]), (f"{pet:,}".replace(",", "."), t["k_pet"]),
                 (f"{bloq:,}".replace(",", "."), t["k_bloq"]), (pct, t["k_pct"])]
-    celdas = [[[Paragraph(v, e_kv), Paragraph(l, e_kl)] for v, l in tarjetas[i:i + 3]] for i in (0, 3)]
+    celdas = [[[Paragraph(v, e_kv), Paragraph(l, e_kl)] for v, l in tarjetas[i:i + 3]] for i in (0, 3)]  # noqa: E741 - nombre de una letra en una comprensión
     kp = Table(celdas, colWidths=[ancho / 3] * 3, rowHeights=[1.45 * cm, 1.45 * cm])
     kp.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F0F6FB")), ("BOX", (0, 0), (-1, -1), 3, colors.white),
                             ("INNERGRID", (0, 0), (-1, -1), 3, colors.white), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))

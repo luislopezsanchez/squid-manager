@@ -152,7 +152,7 @@ echo "=== 2. Trayendo el codigo nuevo (rama $BRANCH) ==="
 # puntual -por mas que ya se defienda arriba, no vale la pena que dos
 # mecanismos independientes tengan que funcionar bien para que esto no
 # rompa-. Idempotente: solo se agrega si no estaba.
-git config --system --get-all safe.directory 2>/dev/null | grep -qxF "$PROJECT_DIR" \
+git config --system --get-all safe.directory 2>/dev/null | grep -xF "$PROJECT_DIR" >/dev/null \
     || git config --system --add safe.directory "$PROJECT_DIR"
 
 # Se descarta cualquier cambio local ANTES de cambiar de rama, no despues:

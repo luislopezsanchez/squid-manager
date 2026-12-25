@@ -159,7 +159,7 @@ ok "Código obtenido en $INSTALL_DIR"
 # la pena que dos mecanismos independientes tengan que funcionar bien para
 # que esto no rompa-. Se declara confiable aquí, una vez, de forma
 # idempotente.
-git config --system --get-all safe.directory 2>/dev/null | grep -qxF "$INSTALL_DIR" \
+git config --system --get-all safe.directory 2>/dev/null | grep -xF "$INSTALL_DIR" >/dev/null \
     || git config --system --add safe.directory "$INSTALL_DIR"
 
 # ============================================

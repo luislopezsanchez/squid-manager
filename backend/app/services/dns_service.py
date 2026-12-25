@@ -93,7 +93,7 @@ def probar_servidor(
     except ValueError:
         return False, f"«{ip}» no es una dirección IP"
 
-    identificador = random.randint(0, 0xFFFF)
+    identificador = random.randint(0, 0xFFFF)  # noqa: S311 - id de consulta DNS, no criptográfico
     familia = socket.AF_INET6 if ":" in ip else socket.AF_INET
 
     sock = None

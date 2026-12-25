@@ -144,7 +144,7 @@ esac
 
 [ "$(uname -m)" = "x86_64" ] || warn "Arquitectura $(uname -m): no probada, se continua."
 
-if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^squidmgr-'; then
+if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep '^squidmgr-' >/dev/null; then
     fail "Hay contenedores de SquidManager corriendo. Esta instalacion es la alternativa a Docker, no un complemento: parala antes con 'docker compose down'."
 fi
 
@@ -266,7 +266,7 @@ ok "Paquetes instalados"
 # Squid tiene que estar compilado con OpenSSL o el SSL bump del panel no
 # funcionara, y el fallo aparecera mucho mas tarde y sin relacion aparente.
 OPCIONES="$($SQUID_BIN -v 2>&1 || true)"
-echo "$OPCIONES" | grep -q -- "--with-openssl" || fail "El Squid instalado no tiene --with-openssl. Instala squid-openssl."
+echo "$OPCIONES" | grep -- "--with-openssl" >/dev/null || fail "El Squid instalado no tiene --with-openssl. Instala squid-openssl."
 [ -x "$CERTGEN" ] || fail "Falta $CERTGEN: el paquete de Squid no trae el generador de certificados."
 ok "Squid $($SQUID_BIN -v 2>&1 | head -1 | grep -oE '[0-9]+\.[0-9]+' | head -1) con SSL bump"
 
@@ -308,7 +308,7 @@ else
         _NS_CLAVE="$(mktemp)"
         curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o "$_NS_CLAVE" \
             || fail "No se pudo descargar la clave del repositorio de Node 20."
-        gpg --show-keys --with-colons "$_NS_CLAVE" 2>/dev/null | grep -q "^fpr:::::::::${_NS_HUELLA}:" \
+        gpg --show-keys --with-colons "$_NS_CLAVE" 2>/dev/null | grep "^fpr:::::::::${_NS_HUELLA}:" >/dev/null \
             || fail "La clave descargada de NodeSource no es la esperada (${_NS_HUELLA}): no se anade el repositorio."
         install -d -m 755 /usr/share/keyrings
         gpg --dearmor <"$_NS_CLAVE" >/usr/share/keyrings/nodesource.gpg && chmod 644 /usr/share/keyrings/nodesource.gpg
@@ -443,7 +443,7 @@ ok "Codigo en $INSTALL_DIR ($(git -C "$INSTALL_DIR" rev-parse --short HEAD))"
 # que este script ya puede escribir por correr como root.
 # Idempotente: --add sin comprobar sumaba una linea identica a /etc/gitconfig
 # en cada upgrade.
-git config --system --get-all safe.directory 2>/dev/null | grep -qxF "$INSTALL_DIR"     || git config --system --add safe.directory "$INSTALL_DIR"
+git config --system --get-all safe.directory 2>/dev/null | grep -xF "$INSTALL_DIR" >/dev/null     || git config --system --add safe.directory "$INSTALL_DIR"
 
 # ============================================
 # 5. Base de datos
@@ -454,14 +454,14 @@ systemctl enable --now postgresql >/dev/null 2>&1 || true
 
 DB_PASS="${DB_PASS:-$(openssl rand -hex 16)}"
 
-if sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='$DB_USER'" | grep -q 1; then
+if sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='$DB_USER'" | grep 1 >/dev/null; then
     info "El rol $DB_USER ya existe; se actualiza su contrasena."
     sudo -u postgres psql -qc "ALTER ROLE \"$DB_USER\" WITH LOGIN PASSWORD '$DB_PASS';" >/dev/null
 else
     sudo -u postgres psql -qc "CREATE ROLE \"$DB_USER\" WITH LOGIN PASSWORD '$DB_PASS';" >/dev/null
 fi
 
-if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" | grep -q 1; then
+if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" | grep 1 >/dev/null; then
     # UTF8 explicito, no heredado de template1: sin esto la base sale con la
     # codificacion que initdb eligio segun el locale del sistema en el momento
     # de instalar postgresql, y en un servidor sin locale UTF-8 generado eso
@@ -617,7 +617,7 @@ es_config_de_fabrica() {
     [ -f /etc/squid/squid.conf ] || return 0
     [ -s /etc/squid/squid.conf ] || return 0
     grep -q "SquidManager" /etc/squid/squid.conf 2>/dev/null && return 1
-    head -3 /etc/squid/squid.conf 2>/dev/null | grep -qi "WELCOME TO SQUID" && return 0
+    head -3 /etc/squid/squid.conf 2>/dev/null | grep -i "WELCOME TO SQUID" >/dev/null && return 0
     [ -f /etc/squid/squid.conf.default ] && cmp -s /etc/squid/squid.conf /etc/squid/squid.conf.default && return 0
     return 1
 }
@@ -940,7 +940,7 @@ _NPM_LOG="$(mktemp)"
 rm -f "$_NPM_LOG"
 [ -f dist/index.html ] || fail "La compilacion no genero dist/index.html."
 rm -rf "$INSTALL_DIR/frontend/dist"
-cp -r dist "$INSTALL_DIR/frontend/dist"
+cp -R dist "$INSTALL_DIR/frontend/dist"
 chown -R root:root "$INSTALL_DIR/frontend/dist"
 cd "$INSTALL_DIR/frontend"
 rm -rf "$_BUILD_DIR" "${_NPM10_DIR:-}"

@@ -104,7 +104,7 @@ _MODO="$(sed -n 's/^DEPLOY_MODE=//p' "$INSTALL_DIR/.env" 2>/dev/null | head -1 |
 if [ "$_MODO" = "docker" ]; then
     fail "El .env dice DEPLOY_MODE=docker: esta es una instalacion con Docker. Usa upgrade-docker.sh, no este script."
 fi
-if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^squidmgr-'; then
+if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep '^squidmgr-' >/dev/null; then
     fail "Hay contenedores 'squidmgr-*' corriendo: esto parece una instalacion con Docker. Usa upgrade-docker.sh (para en su caso con 'docker compose down' si esta convirtiendo a nativo)."
 fi
 command -v systemctl >/dev/null 2>&1 || fail "No hay 'systemctl': una instalacion nativa se gobierna con systemd. Revisa que sea el modo correcto."
@@ -204,7 +204,7 @@ paso "2. Trayendo el codigo nuevo (rama $BRANCH)"
 # ya corre install-nativo.sh al final de este mismo flujo (paso 3): la
 # segunda invocacion es un no-op idempotente, no una config duplicada o en
 # conflicto. Idempotente tambien en si misma: solo se agrega si no estaba.
-git config --system --get-all safe.directory 2>/dev/null | grep -qxF "$INSTALL_DIR" \
+git config --system --get-all safe.directory 2>/dev/null | grep -xF "$INSTALL_DIR" >/dev/null \
     || git config --system --add safe.directory "$INSTALL_DIR"
 
 # Mismo mecanismo, y el mismo bug real de fondo, que en upgrade-docker.sh:
@@ -284,6 +284,7 @@ info "De aqui en mas continua install-nativo.sh de la version nueva (paquetes, p
 # script se invoco con `sudo` sin `-E`-. install-nativo.sh vuelve a hacer
 # su propio fetch/checkout/reset sobre el mismo commit al que ya lo
 # dejamos: es un no-op (ya esta todo al dia), no un problema.
+# shellcheck disable=SC2097,SC2098  # misma variable a los dos lados: exportar y usar el mismo valor
 INSTALL_DIR="$INSTALL_DIR" BRANCH="$BRANCH" bash "$INSTALL_DIR/install-nativo.sh"
 
 paso "4. Confirmando que el servicio quedo sirviendo el codigo nuevo"

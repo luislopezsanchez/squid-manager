@@ -7,19 +7,19 @@ ejecuta dentro del contenedor de Squid (en el del backend no hay binario).
 """
 # build-lineage: 6b800719-eeeb-43f8-8e6e-92ffbbbb4455
 
-from jinja2 import Environment, FileSystemLoader
-from pathlib import Path
-from urllib.parse import quote
-from sqlalchemy.orm import Session, defer
+from jinja2 import Environment, FileSystemLoader  # noqa: E402 - import diferido a propósito
+from pathlib import Path  # noqa: E402 - import diferido a propósito
+from urllib.parse import quote  # noqa: E402 - import diferido a propósito
+from sqlalchemy.orm import Session, defer  # noqa: E402 - import diferido a propósito
 
-from app.models.acl import Acl
-from app.models.access_rule import AccessRule
-from app.models.squid_settings import SquidSetting
-from app.models.delay_pool import DelayPool
-from app.models.ldap_config import LdapConfig
-from app.models.user_group import UserGroup, UserGroupMember
-from app.services.dns_service import parsear_lista
-from app.services.squid_names import NAME_PATTERN, es_usuario_acl
+from app.models.acl import Acl  # noqa: E402 - import diferido a propósito
+from app.models.access_rule import AccessRule  # noqa: E402 - import diferido a propósito
+from app.models.squid_settings import SquidSetting  # noqa: E402 - import diferido a propósito
+from app.models.delay_pool import DelayPool  # noqa: E402 - import diferido a propósito
+from app.models.ldap_config import LdapConfig  # noqa: E402 - import diferido a propósito
+from app.models.user_group import UserGroup, UserGroupMember  # noqa: E402 - import diferido a propósito
+from app.services.dns_service import parsear_lista  # noqa: E402 - import diferido a propósito
+from app.services.squid_names import NAME_PATTERN, es_usuario_acl  # noqa: E402 - import diferido a propósito
 
 TEMPLATE_DIR = Path(__file__).parent.parent / "templates"
 
@@ -112,7 +112,7 @@ def generate_squid_config(db: Session, kerberos=None) -> str:
     Si no se pasa, se consulta aquí (compatible con los tests existentes).
     """
 
-    env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)), trim_blocks=True, finalize=_una_linea)
+    env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)), trim_blocks=True, finalize=_una_linea)  # noqa: S701 - genera configuración de Squid/Kerberos, no HTML
     template = env.get_template("squid.conf.j2")
 
     # defer(Acl.value): la plantilla solo lee `value` para una ACL 'inline'

@@ -148,16 +148,16 @@ actualizar_con() {  # $1: descripcion  $2: archivo a tocar  $3: texto a anadir
 
     [ "$(git -C "$INSTALL_DIR" rev-parse --short HEAD)" = "$nuevo" ] || fallar "el checkout no esta en el commit nuevo"
     for _ in $(seq 1 30); do
-        docker exec squidmgr-backend curl -fsS http://127.0.0.1:8000/health 2>/dev/null | grep -q "\"commit\":\"$nuevo\"" && break
+        docker exec squidmgr-backend curl -fsS http://127.0.0.1:8000/health 2>/dev/null | grep "\"commit\":\"$nuevo\"" >/dev/null && break
         sleep 4
     done
-    docker exec squidmgr-backend curl -fsS http://127.0.0.1:8000/health | grep -q "\"commit\":\"$nuevo\"" || fallar "el backend no corre el commit nuevo"
+    docker exec squidmgr-backend curl -fsS http://127.0.0.1:8000/health | grep "\"commit\":\"$nuevo\"" >/dev/null || fallar "el backend no corre el commit nuevo"
     for _ in $(seq 1 30); do
         [ "$(docker inspect -f '{{.State.Health.Status}}' squidmgr-updater 2>/dev/null)" = "healthy" ] && break
         sleep 4
     done
     [ "$(docker inspect -f '{{.State.Health.Status}}' squidmgr-updater)" = "healthy" ] || fallar "squidmgr-updater no volvio a estar healthy"
-    docker ps -a --format '{{.Names}}' | grep -qx squidmgr-updater-run && fallar "quedo un contenedor auxiliar sin borrar" || true
+    docker ps -a --format '{{.Names}}' | grep -x squidmgr-updater-run >/dev/null && fallar "quedo un contenedor auxiliar sin borrar" || true
 }
 
 actualizar_con "commit inocuo" "CHANGELOG.md" "<!-- e2e 1 -->"

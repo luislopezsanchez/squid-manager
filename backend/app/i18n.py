@@ -454,9 +454,9 @@ TRADUCCIONES: dict[str, dict[str, str]] = {
 }
 
 
-import re as _re
+import re as _re  # noqa: E402 - import diferido a propósito
 
-from app.i18n_migracion import NUEVAS as _NUEVAS
+from app.i18n_migracion import NUEVAS as _NUEVAS  # noqa: E402 - import diferido a propósito
 
 for _idioma, _tr in _NUEVAS.items():
     TRADUCCIONES.setdefault(_idioma, {}).update(_tr)
@@ -495,7 +495,7 @@ def traducir_dinamico(texto: str, idioma: str) -> str:
         m = patron.fullmatch(texto)
         if m:
             try:
-                return destino.format(**dict(zip(nombres, m.groups())))
+                return destino.format(**dict(zip(nombres, m.groups(), strict=False)))
             except (KeyError, IndexError):
                 return texto
     return texto

@@ -1,0 +1,16 @@
+# Auditoria 2026-12-24, SUP-6: antes solo pyflakes (F). Ahora tambien estilo (E/W), bugbear (B) y bandit (S).
+line-length = 120
+
+[lint]
+select = ["F", "E", "W", "B", "S"]
+ignore = [
+    "E501",  # lineas largas: el codigo usa lineas de hasta ~150 con comentarios largos; no aporta seguridad
+    "B008",  # Depends()/Query() en los argumentos por defecto: es el idioma de FastAPI
+    "B904",  # raise HTTPException dentro de except sin "from": la API no expone la cadena de causas
+    "S603",  # subprocess con lista de argumentos y sin shell (todos los usos): es lo seguro
+    "S607",  # htpasswd, git, squid, conntrack... por PATH: en Docker y nativo el PATH es del sistema
+]
+
+[lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S108", "S311", "E731", "E402", "B017", "S603", "S607", "E741", "B023"]
+"migrations/**" = ["E402"]

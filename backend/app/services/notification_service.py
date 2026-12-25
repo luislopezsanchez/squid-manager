@@ -303,7 +303,7 @@ def send_telegram(config, message: str) -> tuple[bool, str]:
             "parse_mode": "HTML",
         }).encode()
         req = urllib.request.Request(url, data=data, method="POST")
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310 - URL https fija
             body = resp.read().decode()
         logger.info("Mensaje de Telegram enviado")
         # Verificar respuesta de la API de Telegram
@@ -384,8 +384,8 @@ async def _enviar_xmpp_async(config, texto: str, destinos: list[str], sala: str 
     finally:
         try:
             await asyncio.wait_for(xmpp.disconnect(wait=3), timeout=8)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug("Desconexión XMPP incompleta: %s", e)
 
 
 def send_xmpp(config, texto: str) -> tuple[bool, str]:

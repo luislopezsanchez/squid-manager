@@ -20,7 +20,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 # Marca (claim "typ") de los tokens del portal de autoservicio de los usuarios
 # del proxy. Los de administrador no la llevan.
-TOKEN_TYPE_PROXY_USER = "proxy_user"
+TOKEN_TYPE_PROXY_USER = "proxy_user"  # noqa: S105 - constante sin secreto
 
 # bcrypt ignora todo lo que pase de 72 bytes. Se trunca de forma explícita
 # para que el comportamiento sea el mismo al crear y al verificar.

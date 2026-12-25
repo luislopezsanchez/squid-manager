@@ -414,7 +414,7 @@ def _purgar_viejos() -> None:
     try:
         limite = int(time.time()) - RETENTION_DAYS * 86400
         for t in ("ru_total", "ru_lat", "ru_status", "ru_user", "ru_domain", "ru_ipuser"):
-            db.execute(text(f"DELETE FROM {t} WHERE h < :l"), {"l": limite})
+            db.execute(text(f"DELETE FROM {t} WHERE h < :l"), {"l": limite})  # noqa: S608 - identificadores de una lista fija; los valores van como parámetros
         db.commit()
     finally:
         db.close()
@@ -490,7 +490,7 @@ def _p(seconds, desde, hasta) -> dict:
 def top_users(limit, sort_by, seconds, desde, hasta) -> list[dict]:
     col = "requests" if sort_by == "requests" else "bytes"
     rows = _q(
-        f"SELECT username, SUM(bytes), SUM(requests) FROM ru_user WHERE h BETWEEN :h0 AND :h1 "
+        f"SELECT username, SUM(bytes), SUM(requests) FROM ru_user WHERE h BETWEEN :h0 AND :h1 "  # noqa: S608 - identificadores de una lista fija; los valores van como parámetros
         f"GROUP BY username ORDER BY SUM({col}) DESC, username LIMIT :n",
         {**_p(seconds, desde, hasta), "n": limit},
     )
@@ -504,7 +504,7 @@ def top_domains(limit, denied_only, sort_by, seconds, desde, hasta) -> list[dict
         req, byt = "requests", "bytes"
     col = byt if sort_by == "bytes" else req
     rows = _q(
-        f"SELECT domain, SUM({req}), SUM({byt}) FROM ru_domain WHERE h BETWEEN :h0 AND :h1 "
+        f"SELECT domain, SUM({req}), SUM({byt}) FROM ru_domain WHERE h BETWEEN :h0 AND :h1 "  # noqa: S608 - identificadores de una lista fija; los valores van como parámetros
         f"GROUP BY domain HAVING SUM({req}) > 0 ORDER BY SUM({col}) DESC, domain LIMIT :n",
         {**_p(seconds, desde, hasta), "n": limit},
     )
@@ -839,7 +839,7 @@ def _kpis(h0: int, h1: int) -> dict:
 def _movers(h0: int, h1: int, ph0: int, tabla: str, col: str, metrica: str, limite: int = 5) -> dict:
     """Quién creció, quién bajó y quién es nuevo, comparando este periodo con el anterior."""
     rows = _q(
-        f"SELECT {col}, SUM(CASE WHEN h >= :h0 THEN {metrica} ELSE 0 END) AS cur, "
+        f"SELECT {col}, SUM(CASE WHEN h >= :h0 THEN {metrica} ELSE 0 END) AS cur, "  # noqa: S608 - identificadores de una lista fija; los valores van como parámetros
         f"SUM(CASE WHEN h < :h0 THEN {metrica} ELSE 0 END) AS prev FROM {tabla} "
         f"WHERE h BETWEEN :ph0 AND :h1 GROUP BY {col}",
         {"h0": h0, "h1": h1, "ph0": ph0},

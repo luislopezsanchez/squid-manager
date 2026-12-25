@@ -177,7 +177,7 @@ def es_archivo_de_usuarios(texto: str) -> bool:
     lineas = entradas_de_archivo(texto)
     if not lineas:
         return False
-    buenas = sum(1 for l in lineas if clasificar_linea_usuario(l))
+    buenas = sum(1 for l in lineas if clasificar_linea_usuario(l))  # noqa: E741 - nombre de una letra en una comprensión
     return buenas >= 1 and buenas / len(lineas) >= 0.8
 
 
@@ -269,7 +269,7 @@ DIRECTIVAS_SQUID_CONOCIDAS = {
     "htcp_port", "udp_incoming_address", "udp_outgoing_address", "tcp_outgoing_address", "tcp_outgoing_tos",
     "tcp_outgoing_mark", "tcp_outgoing_dscp", "qos_flows", "sslproxy_cert_error", "sslproxy_flags",
     "sslproxy_options", "sslproxy_cafile", "sslproxy_capath", "sslproxy_session_cache_size", "ssl_bump",
-    "sslcrtd_program", "sslcrtd_children", "sslcrtd_program", "ssl_unclean_shutdown", "tls_outgoing_options",
+    "sslcrtd_program", "sslcrtd_children", "ssl_unclean_shutdown", "tls_outgoing_options",
     "auth_param", "authenticate_cache_garbage_interval", "authenticate_ttl", "authenticate_ip_ttl",
     "external_acl_type", "url_rewrite_program", "url_rewrite_children", "url_rewrite_concurrency",
     "url_rewrite_host_header", "url_rewrite_access", "url_rewrite_bypass", "store_id_program",
@@ -292,7 +292,6 @@ DIRECTIVAS_SQUID_CONOCIDAS = {
     "high_page_fault_warning", "high_memory_warning", "sleep_after_fork", "max_stale", "dns_defnames",
     "relaxed_header_parser", "digest_generation", "digest_bits_per_entry", "digest_rebuild_period",
     "digest_rewrite_period", "digest_swapout_chunk_size", "digest_rebuild_chunk_percentage", "ie_refresh",
-    "vary_ignore_expire", "cachemgr_passwd", "umask", "include", "memory_pools", "memory_pools_limit",
-    "forward_log", "emulate_httpd_log", "debug_options", "syslog_facility", "syslog_priority", "logfile_daemon",
-    "host_verify_strict", "client_dst_passthru", "on_unsupported_protocol", "shared_transient_entries_limit",
+    "vary_ignore_expire", "umask", "include", "memory_pools", "memory_pools_limit",
+    "forward_log", "emulate_httpd_log", "debug_options", "syslog_facility", "syslog_priority", "host_verify_strict", "client_dst_passthru", "on_unsupported_protocol", "shared_transient_entries_limit",
 }
