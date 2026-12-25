@@ -363,7 +363,7 @@ def _validar_setting(clave: str, valor: str) -> str:
     from app.services.auth_exempt_service import parsear_lista as p_exentos, validar_dominios
     from app.services.dns_service import parsear_lista as p_dns, validar_servidores
     from app.services.origenes_service import parsear_lista as p_orig, validar_origenes
-    from app.services.squid_names import validate_value
+    from app.services.squid_names import validate_setting_value
 
     valor = valor or ""
     try:
@@ -384,7 +384,7 @@ def _validar_setting(clave: str, valor: str) -> str:
                 if not re.fullmatch(r"\d{1,5}(-\d{1,5})?", t):
                     raise BackupError(f"Ajuste «{clave}»: «{t}» no es un puerto válido.")
         elif clave != "ssl_bump_exclude" and valor:
-            valor = validate_value(valor, field=f"valor de «{clave}»")
+            valor = validate_setting_value(clave, valor, field=f"valor de «{clave}»")
     except HTTPException as e:
         raise BackupError(f"Ajuste «{clave}»: {e.detail}")
     return valor

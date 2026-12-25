@@ -27,7 +27,7 @@ from app.services.auth_service import require_writer, require_superadmin
 from app.services.config_state import mark_dirty
 from app.services.squid_names import (
     validate_name, validate_acl_type, validate_value, validate_acl_names,
-    known_acl_names, validate_acl_value, validate_member_username,
+    known_acl_names, validate_acl_value, validate_member_username, validate_setting_value,
 )
 from app.i18n import idioma_de_cabecera, traducir_dinamico
 from app.utils import utcnow
@@ -267,7 +267,7 @@ def _aplicar_backup_heredado(db, backup: dict, admin):
             # rechazarlo aqui solo servia para abortar la restauracion entera
             # de un backup viejo o legitimo que alguna vez guardo un ajuste
             # en blanco, antes de que esta validacion existiera en el PUT.
-            s["value"] = validate_value(s["value"], field=f"valor de «{key}»")
+            s["value"] = validate_setting_value(key, s["value"], field=f"valor de «{key}»")
         existing = db.query(SquidSetting).filter(SquidSetting.key == s["key"]).first()
         if existing:
             existing.value = s["value"]

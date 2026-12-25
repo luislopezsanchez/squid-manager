@@ -43,6 +43,7 @@ from app.services.squid_names import (
     RESERVED_NAMES,
     validate_name,
     validate_acl_type,
+    validate_setting_value,
     validate_value,
     validate_acl_names,
     known_acl_names,
@@ -798,7 +799,8 @@ def aplicar(db, resultado: ResultadoAnalisis) -> dict:
                 raise ValueError(f"Puertos no válidos en «{item.key}»: {item.value}")
         if item.key == "proxy_auth_scheme" and item.value not in ("basic", "digest", "none"):
             continue
-        valor = validate_value(item.value, field=f"valor de «{item.key}»") if item.value else item.value
+        valor = (validate_setting_value(item.key, item.value, field=f"valor de «{item.key}»")
+                 if item.value else item.value)
         existente = db.query(SquidSetting).filter(SquidSetting.key == item.key).first()
         if existente:
             existente.value = valor

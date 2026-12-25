@@ -152,9 +152,9 @@ def update_setting(
     # quedan fuera porque ya tienen su propio parseo por líneas más arriba o en
     # el generador.
     if data.key not in ("dns_nameservers", "trusted_sources", "auth_exempt_domains", "ssl_bump_exclude"):
-        from app.services.squid_names import validate_value
+        from app.services.squid_names import validate_setting_value
 
-        data.value = validate_value(data.value, field=f"valor de «{data.key}»")
+        data.value = validate_setting_value(data.key, data.value, field=f"valor de «{data.key}»")
 
     setting = db.query(SquidSetting).filter(SquidSetting.key == data.key).first()
     valor_anterior = setting.value if setting else None

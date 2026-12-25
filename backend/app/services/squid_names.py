@@ -112,6 +112,29 @@ def validate_value(value: str, field: str = "valor") -> str:
     return value
 
 
+# Ajustes que son rutas donde Squid ESCRIBE (con su usuario): solo dentro de sus directorios (auditoría 2026-12-24,
+# INJ-4). Antes valía cualquier ruta en la que el usuario de Squid pudiera escribir.
+_RUTAS_SQUID = {"access_log": "/var/log/squid", "cache_log": "/var/log/squid", "cache_store_log": "/var/log/squid",
+                "cache_dir": "/var/spool/squid"}
+
+
+def validate_setting_value(key: str, value: str, field: str = "valor") -> str:
+    """`validate_value` y, para los ajustes que son rutas de Squid, que la ruta quede dentro de su directorio."""
+    import posixpath
+
+    value = validate_value(value, field)
+    base = _RUTAS_SQUID.get(key)
+    if base is None or (key == "cache_store_log" and value == "none"):
+        return value
+    partes = value.split()
+    # cache_dir: «tipo ruta tamaño L1 L2»; los logs: «ruta [formato]».
+    ruta = partes[1] if key == "cache_dir" and len(partes) > 1 else partes[0]
+    normal = posixpath.normpath(ruta)
+    if not ruta.startswith("/") or ".." in ruta.split("/") or not (normal == base or normal.startswith(base + "/")):
+        raise HTTPException(400, detail=f"El {field} debe ser una ruta dentro de {base}.")
+    return value
+
+
 def validate_acl_value(value: str, field: str = "valor") -> str:
     """Valor de una ACL 'inline': una línea y sin comillas (entre comillas Squid lee un archivo del servidor)."""
     value = validate_value(value, field)

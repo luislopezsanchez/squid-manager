@@ -51,17 +51,19 @@ def buscar_referencias(
     termino = q.strip().lower()
     if not termino:
         return {"acls": [], "rules": [], "groups": [], "delay_pools": []}
-    patron = f"%{termino}%"
+    # % y _ del término se buscan literalmente, no como comodines de LIKE (auditoría 2026-12-24, INJ-7).
+    literal = termino.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    patron = f"%{literal}%"
 
     acls = (
         db.query(Acl)
         .options(defer(Acl.value))
         .filter(
             or_(
-                Acl.name.ilike(patron),
-                Acl.value.ilike(patron),
-                Acl.description.ilike(patron),
-                Acl.display_name.ilike(patron),
+                Acl.name.ilike(patron, escape="\\"),
+                Acl.value.ilike(patron, escape="\\"),
+                Acl.description.ilike(patron, escape="\\"),
+                Acl.display_name.ilike(patron, escape="\\"),
             )
         )
         .order_by(Acl.name)
@@ -100,9 +102,9 @@ def buscar_referencias(
         db.query(DelayPool)
         .filter(
             or_(
-                DelayPool.description.ilike(patron),
-                DelayPool.acl_name.ilike(patron),
-                DelayPool.acl_names.ilike(patron),
+                DelayPool.description.ilike(patron, escape="\\"),
+                DelayPool.acl_name.ilike(patron, escape="\\"),
+                DelayPool.acl_names.ilike(patron, escape="\\"),
             )
         )
         .limit(50)
