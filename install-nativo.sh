@@ -719,6 +719,22 @@ install -o root -g root -m 755 "$INSTALL_DIR/squid/disconnect_client.sh" \
     /usr/local/lib/squidmanager/disconnect_client.sh
 ok "Consolidacion mensual de logs archivados configurada"
 
+# Backup diario de la base de datos y purga mensual de la auditoria (auditoria 2026-12-24, OBS-2). El backup corre
+# como root desde una copia propiedad de root (no la del checkout); la purga, como el usuario de la aplicacion, que ya
+# puede leer el .env. No se pisa un /etc/cron.d/squidmanager que ya exista: puede estar editado.
+install -o root -g root -m 755 "$INSTALL_DIR/backup-database.sh" /usr/local/lib/squidmanager/backup-database.sh
+if [ ! -e /etc/cron.d/squidmanager ]; then
+    cat > /etc/cron.d/squidmanager <<EOF
+# SquidManager: copias y purga programadas por install-nativo.sh. Para cambiarlas, editar o borrar este archivo.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+30 2 * * * root PROJECT_DIR=$INSTALL_DIR /usr/local/lib/squidmanager/backup-database.sh >> /var/log/squidmanager-backup.log 2>&1
+0 3 1 * * ${APP_USER} cd $INSTALL_DIR/backend && set -a && . ../.env && set +a && .venv/bin/python -m scripts.purge_audit_log >> /tmp/squidmanager-purge.log 2>&1
+EOF
+    chmod 644 /etc/cron.d/squidmanager
+    ok "Backup diario (02:30) y purga mensual de la auditoria programados en /etc/cron.d/squidmanager"
+fi
+
 # ============================================
 # 7. Permisos del panel sobre Squid
 # ============================================

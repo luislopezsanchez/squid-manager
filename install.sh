@@ -385,6 +385,19 @@ else
     warn "No se pudo instalar el temporizador de actualizaciones del host (es solo un respaldo)."
     warn "El servicio 'updater' del stack aplica las actualizaciones igualmente: docker compose ps updater"
 fi
+# Backup diario de la base de datos y purga mensual de la auditoria (auditoria 2026-12-24, OBS-2: antes dependian de
+# un cron que el operador tenia que crear a mano). No se pisa un archivo que ya exista: puede estar editado.
+if [ ! -e /etc/cron.d/squidmanager ] && [ -x /usr/local/lib/squidmanager/backup-database.sh ]; then
+    cat > /etc/cron.d/squidmanager <<EOF
+# SquidManager: copias y purga programadas por install.sh. Para cambiarlas, editar o borrar este archivo.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+30 2 * * * root PROJECT_DIR=$INSTALL_DIR /usr/local/lib/squidmanager/backup-database.sh >> /var/log/squidmanager-backup.log 2>&1
+0 3 1 * * root docker exec squidmgr-backend python -m scripts.purge_audit_log >> /var/log/squidmanager-purge.log 2>&1
+EOF
+    chmod 644 /etc/cron.d/squidmanager
+    ok "Backup diario (02:30) y purga mensual de la auditoria programados en /etc/cron.d/squidmanager"
+fi
 _EN_MARCHA="$(docker compose ps --status running --services 2>/dev/null || true)"
 if grep -qx 'updater' <<< "$_EN_MARCHA"; then
     ok "Servicio de actualizaciones (updater) en marcha"

@@ -1,0 +1,3 @@
+# Auditoria 2026-12-24, SOS-1: todo cambio pide revision del mantenedor. Solo surte efecto con la rama main protegida
+# y «Require review from Code Owners» activado (Settings -> Branches).
+* @luislopezsanchez

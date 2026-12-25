@@ -237,6 +237,8 @@ Desde el panel: **Backup y migración** → **Descargar backup (JSON)**. Incluye
 
 ### Retención del registro de auditoría (cron)
 
+Los instaladores (`install.sh`, `install-nativo.sh`) ya programan esta purga y el backup diario de la base de datos en `/etc/cron.d/squidmanager` (salvo que ese archivo ya exista). Lo que sigue es para instalaciones anteriores o para cambiar los horarios.
+
 Los logs de Squid tienen retención (30 días, ver más abajo); `audit_log` —quién cambió qué ajuste y cuándo— no la tenía y crecía sin límite. Se purga por fuera, igual que el backup, no desde el panel:
 
 ```bash
