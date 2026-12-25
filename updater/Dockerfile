@@ -7,7 +7,7 @@
 # Los scripts van HORNEADOS en la imagen, no se leen del checkout: el checkout lo puede escribir el
 # usuario del backend, y este contenedor tiene acceso al socket de Docker. La imagen se reconstruye
 # desde un checkout recien restablecido con git (ver upgrade-docker.sh), nunca desde uno sin verificar.
-FROM docker:27-cli@sha256:851f91d241214e7c6db86513b270d58776379aacc5eb9c4a87e5b47115e3065c
+FROM docker:29-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439
 
 # safe.directory: solo PROJECT_DIR, y lo autoriza updater/entrypoint.sh al arrancar (antes '*' para todo, DEP-8).
 RUN apk add --no-cache bash git python3 curl coreutils util-linux ca-certificates tzdata \
