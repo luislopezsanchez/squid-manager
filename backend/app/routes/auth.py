@@ -83,6 +83,10 @@ def _login(request: Request, background_tasks: BackgroundTasks, form_data: OAuth
                 "role": "user",
             }
     if not admin:
+        # En la auditoría (visible para el rol lector) solo va el nombre si la cuenta existe: alguien que escribe su
+        # contraseña en el campo de usuario no la deja registrada (auditoría 2026-12-24, ACC-4).
+        existe = db.query(Admin.id).filter(Admin.username == form_data.username).first() is not None
+        nombre_auditado = form_data.username if existe else "(cuenta inexistente)"
         # Ya perdió (contraseña incorrecta): recién ahora, si la cuenta venía
         # excedida, se devuelve 429 en vez del 401 normal.
         excedido = login_attempts_exceeded(form_data.username)
@@ -90,7 +94,7 @@ def _login(request: Request, background_tasks: BackgroundTasks, form_data: OAuth
         intentos = failed_login_count(form_data.username)
         if intentos == LOGIN_MAX_PER_USER:
             # Una vez por ventana: avisa por los canales de «alertas de seguridad» de un posible intento de adivinar claves.
-            cuenta = "".join(c for c in form_data.username if c.isprintable())[:64]
+            cuenta = "".join(c for c in nombre_auditado if c.isprintable())[:64]
             queue_notification(
                 background_tasks, db, "security_alert", "Intentos fallidos de inicio de sesión",
                 f"Se registraron {intentos} intentos fallidos en un minuto contra la cuenta «{cuenta}», "
@@ -99,7 +103,7 @@ def _login(request: Request, background_tasks: BackgroundTasks, form_data: OAuth
         # Retraso creciente en la respuesta (no bloquea las contraseñas correctas).
         demora = login_failure_delay(intentos)
         db.add(AuditLog(
-            admin_id=None, admin_username=form_data.username,
+            admin_id=None, admin_username=nombre_auditado,
             action="login_failed", entity="admin",
         ))
         db.commit()
@@ -129,6 +133,16 @@ def _login(request: Request, background_tasks: BackgroundTasks, form_data: OAuth
         "must_change_password": admin.must_change_password,
         "role": admin.role,
     }
+
+
+@router.post("/logout", status_code=204)
+def logout(current_admin: Admin = Depends(get_current_admin), db: Session = Depends(get_db)):
+    """Cierra en el servidor todas las sesiones de la cuenta (auditoría 2026-12-24, ACC-3): antes el token seguía
+    valiendo hasta caducar (8 h) aunque se pulsara «Salir»."""
+    current_admin.sesiones_cerradas_en = utcnow()
+    db.add(AuditLog(admin_id=current_admin.id, admin_username=current_admin.username,
+                    action="logout", entity="admin", entity_id=current_admin.id))
+    db.commit()
 
 
 @router.get("/me", response_model=AdminResponse)

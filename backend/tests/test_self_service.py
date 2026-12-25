@@ -229,6 +229,7 @@ def test_con_el_modulo_apagado_el_login_no_prueba_usuarios_del_proxy(monkeypatch
     class _DB:
         def add(self, _o): pass
         def commit(self): pass
+        def query(self, *_a): return SimpleNamespace(filter=lambda *_a: SimpleNamespace(first=lambda: None))
 
     with pytest.raises(HTTPException) as e:
         asyncio.run(auth_routes.login(request=SimpleNamespace(client=SimpleNamespace(host="198.51.100.1"), headers={}),

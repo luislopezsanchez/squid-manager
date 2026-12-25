@@ -48,8 +48,14 @@ class _FormDataFalso:
         self.password = password
 
 
+from types import SimpleNamespace as N  # noqa: E402
+
+
 class _DBFalsa:
     """No hace falta una base real: login() solo llama add()/commit()."""
+
+    def query(self, *_a):  # login comprueba si la cuenta existe (ACC-4): aqui nunca
+        return N(filter=lambda *_a: N(first=lambda: None))
 
     def add(self, _obj):
         pass

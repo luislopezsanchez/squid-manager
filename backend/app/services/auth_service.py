@@ -144,9 +144,21 @@ def get_current_admin(
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
+    # Cierre de sesión en el servidor (ACC-3). Sin margen hacia atrás: un token del mismo segundo que el cierre
+    # sobrevive (iat va en segundos enteros), pero un login justo después del cierre no se invalida.
+    cerradas = getattr(admin, "sesiones_cerradas_en", None)
+    if cerradas and issued_at is not None:
+        if issued_at < int(cerradas.replace(tzinfo=timezone.utc).timestamp()):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="La sesión se cerró. Vuelve a entrar.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
     # Mientras la cuenta tenga la contraseña inicial pendiente de cambiar, la API solo deja cambiarla
     # (antes solo lo exigía la pantalla: con el token se podía usar todo el API sin cambiarla).
-    if admin.must_change_password is True and not request.url.path.endswith(("/admins/change-password", "/auth/me")):
+    if admin.must_change_password is True and not request.url.path.endswith(
+            ("/admins/change-password", "/auth/me", "/auth/logout")):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Debes cambiar tu contraseña antes de continuar.",

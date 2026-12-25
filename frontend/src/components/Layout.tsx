@@ -138,7 +138,9 @@ export default function Layout() {
     }
   }, [])
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // Cierra la sesión también en el servidor; si falla (sin red, token ya caducado) se sale igual.
+    await api.logout().catch(() => undefined)
     clearToken()
     navigate('/login')
   }
