@@ -155,8 +155,8 @@ separar el `.env` del árbol y firmar los commits (A-2).
 
 **Evidencia**
 ```
-docs/audits/2026-09-14-audit-full.md:135-137,140   209.126.86.242 (IP pública de un servidor real) y qué corre en él
-CHANGELOG.md:700,711                                192.168.145.135 (IP privada de una VM de pruebas)
+docs/audits/2026-09-14-audit-full.md:135-137,140   203.0.113.10 (IP pública de un servidor real) y qué corre en él
+CHANGELOG.md:700,711                                192.0.2.135 (IP privada de una VM de pruebas)
 backups/README.md:25                                ftp.innovanet.uy (nombre de host de la infraestructura)
 ```
 

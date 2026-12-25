@@ -1052,11 +1052,13 @@ file: squidmanager-backup-20260822-100000.json
 
 Los usuarios del proxy se restauran deshabilitados y sin contraseña; hay que resetearles la contraseña tras restaurar. Grupos y usuarios LDAP se restauran antes que las reglas, para que ninguna quede apuntando a un nombre inexistente. Límite de subida: 8 MB.
 
-### Descargar el squid.conf generado
+### Ver el squid.conf generado
 ```http
-GET /api/backup/squid-conf
+GET /api/squid/preview
 Authorization: Bearer <token>
 ```
+
+Devuelve el `squid.conf` que se generaría con la configuración actual, sin aplicarlo. (Antes este documento citaba `GET /api/backup/squid-conf`, que no existe.)
 
 ### Importar un squid.conf tradicional (analizar → aplicar)
 
@@ -2061,3 +2063,44 @@ Authorization: Bearer <token>
 ```
 
 Transiciones de estado ("nodo caído" / "nodo recuperado") notificadas en las últimas `horas`, para el aviso en Panel Central -aparte de lo que ya se haya mandado por email/Telegram si esos canales están configurados. Sin gate: alcanza con estar logueado para ver el historial.
+
+## Otras rutas
+
+Rutas que no tienen una sección propia arriba. La descripción es la del código; los parámetros y respuestas se ven en `/docs`
+(OpenAPI) con `DEBUG=true`. `backend/tests/test_api_reference.py` falla si aparece una ruta que no figura en este documento.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/acls/usage` | Dónde se usa cada ACL que está en uso: {nombre: [descripción de cada uso]}. |
+| `GET /api/ai/proveedores` | Catálogo de proveedores de IA que se pueden elegir (más uno personalizado compatible con OpenAI). |
+| `GET /api/audit/export` | Descarga el registro de auditoría con los mismos filtros de la pantalla (más un rango de fechas), en streaming: el historial puede tener cientos de miles de filas y no se carga entero en memoria. |
+| `POST /api/auth/logout` | Cierra en el servidor todas las sesiones de la cuenta (auditoría 2026-12-24, ACC-3): antes el token seguía valiendo hasta caducar (8 h) aunque se pulsara «Salir». |
+| `POST /api/backup/export-v2` | Crea un backup `.smbackup` completo de la configuración. |
+| `POST /api/backup/restore-v2` | Restaura un `.smbackup`. |
+| `GET /api/contact/info` | Datos técnicos NO sensibles de esta instalación (versión, modo de despliegue, versión de Squid, sistema operativo) para adjuntarlos a un reporte: quien da soporte siempre los pide primero. |
+| `GET /api/delay-pools/presets` | Tipos de tráfico que se pueden elegir sin escribir expresiones regulares. |
+| `GET /api/ldap/groups` | Busca los grupos existentes en el directorio (para autocompletar). |
+| `POST /api/ldap/users/disable-missing` | Deshabilita a los usuarios LDAP que la última sincronización no encontró en el directorio. |
+| `DELETE /api/logs/historical/{year}/{month}` | Borra un mes histórico entero. |
+| `GET /api/metrics/actividad-serie` | Evolución en el tiempo propia de cada pestaña de Actividad de red. |
+| `GET /api/metrics/panorama` | Panorama del servicio en 24h, 7d o 30d: indicadores con su comparación contra el periodo anterior, series, reparto de respuestas, rankings, quién crece o decrece y mapa de calor. |
+| `GET /api/metrics/rendimiento-serie` | Latencia media y errores a lo largo del tiempo (Latencia y errores). |
+| `GET /api/modules` | Estado de cada módulo, con su título y descripción. |
+| `PUT /api/modules/{key}` | Enciende o apaga un módulo. |
+| `POST /api/notifications/daily-report/send-now` | Manda el reporte diario ahora mismo (las últimas 24 h) para ver cómo queda. |
+| `GET /api/notifications/estado` | Estado de cada canal (correo, Telegram, XMPP): último error, fallos seguidos y si está en pausa por fallar. |
+| `POST /api/proxy-users/bulk` | Aplica una acción a varios usuarios de una vez (los seleccionados de la tabla de Usuarios, locales y LDAP mezclados). |
+| `GET /api/proxy-users/export` | Lista de usuarios (locales y LDAP) en CSV o Excel. |
+| `GET /api/proxy-users/import-template` | Plantilla con los encabezados y dos filas de ejemplo. |
+| `PUT /api/self/change-password` | Cambia la contraseña con la que el usuario navega por el proxy. |
+| `GET /api/self/dashboard` | Resumen de navegación del propio usuario: consumo por día, peticiones, bloqueos y cuota. |
+| `GET /api/self/me` | Datos de la cuenta del usuario conectado. |
+| `GET /api/smtp/config` | Obtener configuración SMTP (sin la contraseña completa). |
+| `PUT /api/smtp/config` | Actualizar la configuración SMTP. |
+| `POST /api/smtp/test` | Envía un correo de prueba con los datos del formulario (no hace falta guardar antes), al destinatario indicado. |
+| `GET /api/squid/apply-progress` | En qué paso va el "Aplicar cambios" en curso, para que el panel pueda mostrar una barra de progreso mientras espera la respuesta de POST /apply. |
+| `POST /api/squid/start` | Arranca Squid. |
+| `GET /api/system/timezone` | Zona horaria configurada (o la del sistema) y la lista de zonas válidas. |
+| `PUT /api/system/timezone` | Cambia la zona horaria con la que se cortan los días de cuotas, gráficos y exportaciones (administrador con escritura). |
+| `GET /api/users/buscar` | Nombres de usuario (locales y LDAP) que contienen `q`, ordenados, hasta `limit`. |
+| `GET /api/users/resumen` | Cuántos usuarios hay, sin descargarlos. |

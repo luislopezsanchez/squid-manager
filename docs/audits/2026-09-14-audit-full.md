@@ -132,12 +132,12 @@ En ambos casos, verificar en la VM con una actualización forzada a fallar (por 
 
 **Evidencia**
 ```
-install-nativo.sh:250:  # (209.126.86.242, 2026-09-13)-, sin llegar siquiera a este chequeo de
-install-nativo.sh:506:  # (209.126.86.242, 2026-09-13): con el puerto de Squid libre, la
-install-nativo.sh:739:  # (209.126.86.242, 2026-09-13): el puerto 3000 ya lo ocupaba un contenedor de Grafana
-upgrade-docker.sh:113:  # ... en vivo (172.126.86.242, 2026-09-13)
+install-nativo.sh:250:  # (203.0.113.10, 2026-09-13)-, sin llegar siquiera a este chequeo de
+install-nativo.sh:506:  # (203.0.113.10, 2026-09-13): con el puerto de Squid libre, la
+install-nativo.sh:739:  # (203.0.113.10, 2026-09-13): el puerto 3000 ya lo ocupaba un contenedor de Grafana
+upgrade-docker.sh:113:  # ... en vivo (203.0.113.10, 2026-09-13)
 ```
-`209.126.86.0/24` no es un rango privado (RFC 1918) ni de documentación (RFC 5737). El repositorio es público. Los comentarios además describen qué corre en ese host (Grafana en el 3000, Node 22 de NodeSource, SquidManager). Las IPs `172.30.36.x` y `192.168.145.135` del CHANGELOG/código son privadas y no aplican.
+`203.0.113.0/24` no es un rango privado (RFC 1918) ni de documentación (RFC 5737). El repositorio es público. Los comentarios además describen qué corre en ese host (Grafana en el 3000, Node 22 de NodeSource, SquidManager). Las IPs `172.30.36.x` y `192.0.2.135` del CHANGELOG/código son privadas y no aplican.
 
 **Por qué importa**: es información de reconocimiento sobre un servidor de producción publicada de forma permanente; aunque se corrija ahora, queda en el historial de git. Es Mayor y no Crítico porque no es una credencial: no da acceso, reduce el esfuerzo de quien lo busque.
 

@@ -96,3 +96,8 @@ tools/trafico_sim*
 backend/.update_heartbeat
 # Commit previo a la ultima actualizacion (upgrade-*.sh), para volver atras
 .commit_anterior
+
+# Cobertura de pytest (auditoria 2026-12-24, CAL-3)
+.coverage
+coverage.xml
+htmlcov/

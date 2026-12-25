@@ -237,7 +237,7 @@ Desde el panel: **Backup y migración** → **Descargar backup (JSON)**. Incluye
 
 ### Retención del registro de auditoría (cron)
 
-Los logs de Squid tienen retención (7 días, ver más abajo); `audit_log` —quién cambió qué ajuste y cuándo— no la tenía y crecía sin límite. Se purga por fuera, igual que el backup, no desde el panel:
+Los logs de Squid tienen retención (30 días, ver más abajo); `audit_log` —quién cambió qué ajuste y cuándo— no la tenía y crecía sin límite. Se purga por fuera, igual que el backup, no desde el panel:
 
 ```bash
 # Añadir a crontab: purgar mensualmente lo anterior a 12 meses (valor por defecto)
