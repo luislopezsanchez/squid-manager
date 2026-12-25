@@ -6,12 +6,15 @@ import secrets
 import string
 import os
 import subprocess
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import inspect
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import OperationalError
 
 from fastapi import Request
@@ -53,8 +56,8 @@ def _commit_actual() -> str:
         )
         if resultado.returncode == 0:
             return resultado.stdout.strip()
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug("No se pudo leer el commit desplegado: %s", e)
     return "desconocido"
 
 
@@ -345,8 +348,8 @@ def _aplicar_configuracion_definitiva():
                     ok, _msg = reload_squid()
                     if ok:
                         return
-                except Exception:  # noqa: BLE001 - nunca debe tumbar el arranque
-                    pass
+                except Exception as e:  # noqa: BLE001 - nunca debe tumbar el arranque
+                    logger.warning("La recarga de Squid al arrancar falló; se reintenta: %s", e)
                 _t.sleep(30)
 
         threading.Thread(target=reconciliar, name="reconfig-reconcilia", daemon=True).start()
@@ -435,6 +438,8 @@ async def lifespan(app: FastAPI):
 
     from app.services.ai_service import start_doc_indexer
     start_doc_indexer()
+
+    _hilos_esperados.update(t.name for t in threading.enumerate() if t.name in HILOS_DE_FONDO)
 
     yield
     logger.info("Deteniendo SquidManager Backend...")
@@ -539,6 +544,29 @@ async def root():
     }
 
 
+# Hilos de fondo de larga vida (auditoría 2026-12-24, OBS-1). Se esperan los que seguían vivos al terminar el arranque:
+# alguno no arranca según la configuración, y el indexador de la IA termina solo.
+HILOS_DE_FONDO = ("quota-tracker", "rollup-service", "anomaly-detector", "syslog-forwarder", "update-checker",
+                  "category-sync", "node-alert-monitor", "daily-report")
+_hilos_esperados: set[str] = set()
+
+
+def _comprobar_bd() -> str | None:
+    try:
+        with engine.connect() as c:
+            c.execute(text("SELECT 1"))
+        return None
+    except Exception as e:  # noqa: BLE001 - cualquier fallo es «la BD no responde»
+        return type(e).__name__
+
+
 @app.get("/health")
 async def health():
-    return {"status": "ok", "version": settings.APP_VERSION, "commit": commit_vigente()}
+    """503 si la base de datos no responde o se cayó un hilo de fondo (antes respondía «ok» siempre, OBS-1)."""
+    error_bd = await run_in_threadpool(_comprobar_bd)
+    caidos = sorted(_hilos_esperados - {t.name for t in threading.enumerate()})
+    cuerpo = {"status": "ok", "version": settings.APP_VERSION, "commit": commit_vigente()}
+    if error_bd or caidos:
+        cuerpo.update(status="error", base_de_datos=error_bd or "ok", hilos_caidos=caidos)
+        return JSONResponse(cuerpo, status_code=503)
+    return cuerpo
