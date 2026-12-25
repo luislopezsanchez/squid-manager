@@ -24,7 +24,7 @@ def test_el_lock_tiene_hash_y_coincide_con_requirements():
 
 def test_el_backend_instala_desde_el_lock_con_hashes():
     d = (RAIZ / "backend" / "Dockerfile").read_text(encoding="utf-8")
-    assert "pip install --no-cache-dir --require-hashes -r requirements.lock" in d
+    assert "pip install --no-cache-dir --require-hashes --prefix=/install -r /tmp/requirements.lock" in d
 
 
 def test_imagenes_base_por_digest():

@@ -982,6 +982,18 @@ if [ ! -s "$TLS_DIR/panel.crt" ] || [ ! -s "$TLS_DIR/panel.key" ]; then
     ok "Certificado autofirmado del panel creado en $TLS_DIR (puedes reemplazarlo por uno propio)"
 fi
 cat > /etc/nginx/sites-available/squidmanager <<EOF
+# X-Forwarded-Proto: el del proxy de confianza que termina TLS delante del panel (PANEL_PROXY_CONFIABLE, una red);
+# de cualquier otro cliente se ignora y vale el esquema real (auditoria 2026-12-24, DEP-9: antes siempre \$scheme,
+# es decir «http» detras de un terminador TLS).
+geo \$proxy_confiable {
+    default 0;
+    ${PANEL_PROXY_CONFIABLE:-127.0.0.1/32} 1;
+}
+map "\$proxy_confiable:\$http_x_forwarded_proto" \$proto_cliente {
+    "~^1:(?<p>https?)$" \$p;
+    default \$scheme;
+}
+
 server {
     listen ${WEB_PORT};
     listen [::]:${WEB_PORT};
@@ -1003,6 +1015,7 @@ server {
     add_header X-Frame-Options "DENY" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "same-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
 
     # Misma CSP que frontend/nginx.conf (modo Docker): faltaba aqui, y el
     # mismo panel quedaba con distinta postura de seguridad segun como se
@@ -1043,7 +1056,7 @@ server {
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header X-Forwarded-Proto \$proto_cliente;
         proxy_read_timeout 600s;
     }
 
@@ -1052,7 +1065,7 @@ server {
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header X-Forwarded-Proto \$proto_cliente;
         # 600s: cubre dos casos que ya superaban los 120s originales -
         # reindexar la documentacion del Asistente de IA (llamada real a
         # Jina por fragmento, ~200 con el corpus actual, con su limite de
@@ -1072,6 +1085,7 @@ server {
         add_header X-Frame-Options "DENY" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "same-origin" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
         add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
         add_header Cache-Control "public, max-age=31536000, immutable" always;
         try_files \$uri =404;
@@ -1083,6 +1097,7 @@ server {
         add_header X-Frame-Options "DENY" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "same-origin" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
         add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
         add_header Cache-Control "no-cache, must-revalidate" always;
         try_files \$uri =404;
@@ -1094,6 +1109,7 @@ server {
         add_header X-Frame-Options "DENY" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "same-origin" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
         add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
         add_header Cache-Control "no-cache, must-revalidate" always;
         try_files \$uri \$uri/ /index.html;

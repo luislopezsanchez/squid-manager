@@ -257,6 +257,7 @@ services:
       WEB_TLS_PORT: ${WEB_TLS_PORT:-3443}
       WEB_HTTP_REDIRECT: ${WEB_HTTP_REDIRECT:-0}
       PANEL_HSTS: ${PANEL_HSTS:-0}
+      PANEL_PROXY_CONFIABLE: ${PANEL_PROXY_CONFIABLE:-127.0.0.1/32}
     volumes:
       - frontend-tls:/etc/nginx/tls
     ports:
