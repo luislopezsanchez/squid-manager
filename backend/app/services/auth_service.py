@@ -86,7 +86,9 @@ def create_access_token(data: dict) -> str:
     expire = now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     # `iat` permite invalidar los tokens emitidos antes del último cambio
     # de contraseña.
-    to_encode.update({"exp": expire, "iat": now})
+    # iat_ms: el mismo instante en milisegundos; iat va en segundos enteros y no alcanza para ordenar un login y un
+    # cierre de sesión del mismo segundo (ACC-3).
+    to_encode.update({"exp": expire, "iat": now, "iat_ms": int(now.timestamp() * 1000)})
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
@@ -144,11 +146,12 @@ def get_current_admin(
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-    # Cierre de sesión en el servidor (ACC-3). Sin margen hacia atrás: un token del mismo segundo que el cierre
-    # sobrevive (iat va en segundos enteros), pero un login justo después del cierre no se invalida.
+    # Cierre de sesión en el servidor (ACC-3), comparado en milisegundos: vale para un token emitido en el mismo segundo
+    # que el cierre, y uno emitido justo después sigue valiendo. Un token sin iat_ms es anterior a este cambio.
     cerradas = getattr(admin, "sesiones_cerradas_en", None)
     if cerradas and issued_at is not None:
-        if issued_at < int(cerradas.replace(tzinfo=timezone.utc).timestamp()):
+        cerradas_ms = cerradas.replace(tzinfo=timezone.utc).timestamp() * 1000
+        if payload.get("iat_ms", issued_at * 1000) <= cerradas_ms:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="La sesión se cerró. Vuelve a entrar.",

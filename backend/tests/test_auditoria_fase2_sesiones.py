@@ -24,15 +24,16 @@ def db():
 
 
 def test_salir_invalida_el_token_en_el_servidor(db):
+    # Sin esperas: un token del mismo segundo que el cierre también cae (lo encontró la prueba en vivo: iat va en
+    # segundos enteros y antes sobrevivía), y un login inmediatamente posterior vale.
     token = create_access_token({"sub": "ana"})
     assert get_current_admin(PETICION, token, db).username == "ana"
-    time.sleep(1.1)   # iat va en segundos enteros
+    time.sleep(0.01)
     rutas_auth.logout(current_admin=db.query(Admin).one(), db=db)
     with pytest.raises(HTTPException) as e:
         get_current_admin(PETICION, token, db)
     assert e.value.status_code == 401
-    # Un login posterior al cierre vale.
-    time.sleep(1.1)
+    time.sleep(0.01)
     assert get_current_admin(PETICION, create_access_token({"sub": "ana"}), db).username == "ana"
     assert db.query(AuditLog).filter_by(action="logout").count() == 1
 
