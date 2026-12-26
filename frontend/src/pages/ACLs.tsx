@@ -11,6 +11,7 @@ import Pagination from '../components/Pagination'
 import { usePaginacion } from '../hooks/usePaginacion'
 import { normalizarNombreAcl } from '../utils/aclNames'
 import { confirmar } from '../components/ConfirmDialog'
+import { mensajeError } from '../utils/errores'
 
 interface Acl {
   id: number
@@ -246,9 +247,9 @@ export default function ACLs() {
       setEditingId(null)
       setShowForm(false)
       loadAcls()
-    } catch (err: any) {
-      setError(err.message)
-      showToast(`Error: ${err.message}`, 'error')
+    } catch (err) {
+      setError(mensajeError(err))
+      showToast(`Error: ${mensajeError(err)}`, 'error')
     }
   }
 
@@ -290,8 +291,8 @@ export default function ACLs() {
       setBulkAclName('')
       if (bulkFileRef.current) bulkFileRef.current.value = ''
       loadAcls()
-    } catch (err: any) {
-      showToast(`Error: ${err.message}`, 'error')
+    } catch (err) {
+      showToast(`Error: ${mensajeError(err)}`, 'error')
     } finally {
       setBulkBusy(false)
     }
@@ -304,7 +305,7 @@ export default function ACLs() {
       notificarCambioPendiente()
       loadAcls()
       showToast(traducir("ACL eliminada correctamente"))
-    } catch (e: any) { showToast(`Error: ${e.message}`, 'error') }
+    } catch (e) { showToast(`Error: ${mensajeError(e)}`, 'error') }
   }
 
   // Búsqueda: por nombre, tipo, valor o descripción -con la lista
@@ -350,7 +351,7 @@ export default function ACLs() {
           r.omitidas.slice(0, 3).map(o => `${o.name ?? o.id} (${traducir(o.motivo.split(':')[0])})`).join(', '),
           r.hechas.length > 0 ? 'success' : 'error')
       }
-    } catch (e: any) { showToast(`Error: ${e.message}`, 'error') }
+    } catch (e) { showToast(`Error: ${mensajeError(e)}`, 'error') }
     finally { setProcesando(false) }
   }
 

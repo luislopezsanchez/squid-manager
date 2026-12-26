@@ -4,6 +4,7 @@ import { api, notificarCambioPendiente } from '../api/client'
 import { useToast } from '../components/Toast'
 import { LoadingState, ErrorState } from '../components/AsyncState'
 import RequiereAplicar from '../components/RequiereAplicar'
+import { mensajeError } from '../utils/errores'
 
 interface Config {
   enabled: boolean
@@ -92,8 +93,8 @@ export default function ParentProxy() {
         username: config.username,
         password: config.password,
       }))
-    } catch (e: any) {
-      setResultado({ ok: false, message: e.message })
+    } catch (e) {
+      setResultado({ ok: false, message: mensajeError(e) })
     } finally {
       setTesting(false)
     }
@@ -109,8 +110,8 @@ export default function ParentProxy() {
         notificarCambioPendiente()
         showToast(traducir("Configuración guardada. Aplica los cambios para que surta efecto."))
       }
-    } catch (e: any) {
-      showToast(`Error al guardar: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error al guardar: ${mensajeError(e)}`, 'error')
     } finally {
       setSaving(false)
     }

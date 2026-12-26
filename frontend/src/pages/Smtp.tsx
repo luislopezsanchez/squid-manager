@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { api } from '../api/client'
 import { useToast } from '../components/Toast'
 import { LoadingState, ErrorState } from '../components/AsyncState'
+import { mensajeError } from '../utils/errores'
 
 interface SmtpConfigData {
   smtp_host: string | null
@@ -48,8 +49,8 @@ export default function Smtp() {
       setSmtpPassword('')
       const refreshed = await api.getSmtpConfig()
       setConfig(refreshed)
-    } catch (e: any) {
-      showToast(e.message, 'error')
+    } catch (e) {
+      showToast(mensajeError(e), 'error')
     } finally {
       setSaving(false)
     }
@@ -72,8 +73,8 @@ export default function Smtp() {
         destinatario_prueba: destinatarioPrueba,
       })
       showToast(r.message, r.ok ? 'success' : 'error')
-    } catch (e: any) {
-      showToast(e.message, 'error')
+    } catch (e) {
+      showToast(mensajeError(e), 'error')
     } finally {
       setTesting(false)
     }

@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from 'react'
 import { ConfirmHost } from './ConfirmDialog'
 import { useModulos } from '../utils/modules'
 import { clearToken, api, canWrite, isSuperadmin, getRole } from '../api/client'
+import { mensajeError } from '../utils/errores'
 import {
   IconDashboard, IconUsers, IconTag, IconRules, IconGauge, IconLink, IconGroups,
   IconSettings, IconLock, IconAudit, IconBackup, IconLogs, IconBell, IconShield, IconSend,
@@ -68,7 +69,7 @@ export default function Layout() {
   // admin navegó a otro lado mientras esperaba la hora programada-. Mismo
   // diseño de dos efectos que Actualizaciones.tsx: nada de lógica de
   // timing manual, solo comparar valores en cada render.
-  const [commitVigilado, setCommitVigilado] = useState<string | null>(null)
+  const [, setCommitVigilado] = useState<string | null>(null)
   const [actualizado, setActualizado] = useState(false)
   const fastPollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   // Flanco de bajada de "vigilando", igual que en Actualizaciones.tsx: avisa
@@ -180,8 +181,8 @@ export default function Layout() {
       } else {
         showToast(result.message, 'warning')
       }
-    } catch (e: any) {
-      showToast(e.message, 'error')
+    } catch (e) {
+      showToast(mensajeError(e), 'error')
     } finally {
       clearInterval(poll)
       setApplying(false)

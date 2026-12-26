@@ -136,6 +136,12 @@ jobs:
         working-directory: frontend
         run: npm run typecheck
 
+      # Errores de ESLint rompen el CI. Los avisos son casi todos `any`
+      # heredados: el tope impide que crezcan; bajarlo al corregir (CAL-3).
+      - name: ESLint
+        working-directory: frontend
+        run: npm run lint -- --max-warnings=266
+
       - name: Pruebas (Vitest)
         working-directory: frontend
         run: npm test

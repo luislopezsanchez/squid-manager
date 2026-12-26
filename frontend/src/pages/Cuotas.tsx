@@ -9,6 +9,7 @@ import { LoadingState, ErrorState } from '../components/AsyncState'
 import Modal from '../components/Modal'
 import { formatBytes } from '../utils/format'
 import { TAMANO_UNITS, VELOCIDAD_UNITS, PERIODO_LABELS, detectarUnidad } from '../utils/quotaUnits'
+import { mensajeError } from '../utils/errores'
 
 // Cuota individual (por usuario, local o LDAP) -mismo modelo que ya
 // gestiona ProxyUsers.tsx, se lee de la misma API acá para unificarla en
@@ -136,8 +137,8 @@ function CuotaFormModal({ existente, gruposLocales, onClose, onSave, onRemove }:
         },
       })
       onClose()
-    } catch (e: any) {
-      setErr(e.message)
+    } catch (e) {
+      setErr(mensajeError(e))
     } finally {
       setBusy(false)
     }
@@ -150,8 +151,8 @@ function CuotaFormModal({ existente, gruposLocales, onClose, onSave, onRemove }:
     try {
       await onRemove()
       onClose()
-    } catch (e: any) {
-      setErr(e.message)
+    } catch (e) {
+      setErr(mensajeError(e))
       setBusy(false)
     }
   }
@@ -299,8 +300,8 @@ function AplicarPorMiembroModal({ grupo, onClose, onApplied }: {
       notificarCambioPendiente()
       onApplied(traducir("Cuota aplicada a {n} de {t} integrantes.", { n: result.aplicadas.length, t: grupo.members.length }))
       onClose()
-    } catch (e: any) {
-      setErr(e.message)
+    } catch (e) {
+      setErr(mensajeError(e))
     } finally {
       setBusy(false)
     }

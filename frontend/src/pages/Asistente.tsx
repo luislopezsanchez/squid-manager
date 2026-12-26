@@ -5,6 +5,7 @@ import { useToast } from '../components/Toast'
 import { IconAssistant } from '../components/Icons'
 import { Markdown } from '../components/Markdown'
 import { LoadingState, ErrorState } from '../components/AsyncState'
+import { mensajeError } from '../utils/errores'
 
 interface Proveedor {
   id: string; nombre: string; tipo: string; url_defecto: string; url_editable: boolean
@@ -116,8 +117,8 @@ export default function Asistente() {
           : traducir("Conexión exitosa, pero el proveedor no devolvió modelos"),
         'success',
       )
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setProbandoProveedor(false)
     }
@@ -136,8 +137,8 @@ export default function Asistente() {
       })
       showToast(traducir("Configuración guardada correctamente"), 'success')
       cargar()
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setSaving(false)
     }
@@ -154,8 +155,8 @@ export default function Asistente() {
       )
       if (r.saltados?.length) console.warn('Fragmentos saltados al indexar:', r.saltados)
       cargar()
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setReindexando(false)
     }
@@ -175,8 +176,8 @@ export default function Asistente() {
         propuesta: r.propuesta || null,
         propuestaEstado: r.propuesta ? 'pendiente' : undefined,
       }])
-    } catch (e: any) {
-      setConversacion(prev => [...prev, { pregunta: texto, respuesta: `⚠️ ${e.message}`, fuentes: [] }])
+    } catch (e) {
+      setConversacion(prev => [...prev, { pregunta: texto, respuesta: `⚠️ ${mensajeError(e)}`, fuentes: [] }])
     } finally {
       setPreguntando(false)
     }
@@ -202,8 +203,8 @@ export default function Asistente() {
         return
       }
       setConversacion(prev => prev.map((t, i) => i === indice ? { ...t, propuestaEstado: 'aplicada' } : t))
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     }
   }
 

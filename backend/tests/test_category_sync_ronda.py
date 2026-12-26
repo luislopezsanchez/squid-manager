@@ -4,17 +4,11 @@ import types
 
 from app.services import category_sync_service as svc
 from app.services import config_state, squid_service
+from dobles import BaseFalsa
 
 
-class _Q:
-    def __init__(self, filas): self.filas = filas
-    def filter(self, *a, **k): return self
-    def all(self): return self.filas
-
-
-class _DB:
-    def __init__(self, filas): self.filas = filas
-    def query(self, *_): return _Q(self.filas)
+def _DB(filas):
+    return BaseFalsa(filas=filas)
 
 
 def _preparar(monkeypatch, dirty_antes, la_sync_marca_dirty):

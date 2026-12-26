@@ -15,24 +15,10 @@ aplica nada, marca pendiente e informa con un mensaje claro.
 from sqlalchemy.orm.exc import ObjectDeletedError
 
 from app.services import config_state, squid_service
+from dobles import BaseFalsa
 
 
-class _FakeQueryVacia:
-    def filter(self, *a, **k):
-        return self
-
-    def first(self):
-        return None
-
-    def all(self):
-        return []
-
-
-class _FakeDB:
-    """Solo lo mínimo para llegar hasta generate_squid_config sin reventar antes."""
-
-    def query(self, *a, **k):
-        return _FakeQueryVacia()
+_FakeDB = BaseFalsa  # solo lo minimo para llegar hasta generate_squid_config
 
 
 def test_objectdeletederror_durante_el_apply_no_tumba_la_peticion(monkeypatch):

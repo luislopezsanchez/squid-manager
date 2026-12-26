@@ -11,35 +11,15 @@ from app.models.access_rule import AccessRule
 from app.models.squid_settings import SquidSetting
 from app.models.user_group import UserGroup, UserGroupMember
 from app.services import ai_tools
+from dobles import BaseFalsa
 
 
-class _FakeQuery:
-    def __init__(self, items):
-        self._items = list(items)
-
-    def options(self, *a, **k):
-        return self
-
-    def filter(self, *a, **k):
-        return self
-
-    def order_by(self, *a, **k):
-        return self
-
-    def all(self):
-        return self._items
-
-
-class FakeDB:
-    def __init__(self, acls=None, rules=None, groups=None, members=None, settings=None):
-        self._map = {
-            Acl: acls or [], AccessRule: rules or [],
-            UserGroup: groups or [], UserGroupMember: members or [],
-            SquidSetting: settings or [],
-        }
-
-    def query(self, model):
-        return _FakeQuery(self._map.get(model, []))
+def FakeDB(acls=None, rules=None, groups=None, members=None, settings=None):
+    return BaseFalsa({
+        Acl: acls or [], AccessRule: rules or [],
+        UserGroup: groups or [], UserGroupMember: members or [],
+        SquidSetting: settings or [],
+    })
 
 
 class FakeAcl:

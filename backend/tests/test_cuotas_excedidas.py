@@ -4,6 +4,7 @@ Ver app/services/quota_service.py.
 """
 
 from app.services.quota_service import cuotas_excedidas
+from dobles import BaseFalsa
 
 
 class _FakeQuota:
@@ -19,28 +20,11 @@ class _FakeQuota:
         self.quota_period_started_at = None
 
 
-class _FakeQuery:
-    def __init__(self, items):
-        self._items = items
+def _FakeDB(usuarios=None, grupos=None):
+    from app.models.navigation_quota import NavigationQuota
+    from app.models.group_quota import GroupQuota
 
-    def all(self):
-        return self._items
-
-
-class _FakeDB:
-    def __init__(self, usuarios=None, grupos=None):
-        self._usuarios = usuarios or []
-        self._grupos = grupos or []
-
-    def query(self, model):
-        from app.models.navigation_quota import NavigationQuota
-        from app.models.group_quota import GroupQuota
-
-        if model is NavigationQuota:
-            return _FakeQuery(self._usuarios)
-        if model is GroupQuota:
-            return _FakeQuery(self._grupos)
-        return _FakeQuery([])
+    return BaseFalsa({NavigationQuota: usuarios or [], GroupQuota: grupos or []})
 
 
 def test_no_incluye_cuotas_por_debajo_del_limite():

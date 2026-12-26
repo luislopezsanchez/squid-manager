@@ -5,6 +5,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.routes.group_quotas import GroupQuotaSet, _grupo_local, _validar
+from dobles import BaseFalsa, uno_o_nada
 
 
 def _cuota(**kwargs) -> GroupQuotaSet:
@@ -46,23 +47,8 @@ class _FakeGrupo:
         self.source = source
 
 
-class _FakeQuery:
-    def __init__(self, item):
-        self._item = item
-
-    def filter(self, *a, **k):
-        return self
-
-    def first(self):
-        return self._item
-
-
-class _FakeDB:
-    def __init__(self, grupo):
-        self._grupo = grupo
-
-    def query(self, model):
-        return _FakeQuery(self._grupo)
+def _FakeDB(grupo):
+    return BaseFalsa(filas=uno_o_nada(grupo))
 
 
 def test_grupo_inexistente_es_rechazado():

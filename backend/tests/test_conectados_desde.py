@@ -3,7 +3,7 @@ dashboard (ver metrics_service.py) -no es una sesión real, solo cuánto hace
 que este backend viene viendo a cada usuario activo de forma consecutiva,
 sondeo a sondeo (ver el comentario largo junto a la definición)."""
 
-from app.services import metrics_service as ms
+from app.services import metrics_red as ms
 
 
 def _limpiar(monkeypatch):

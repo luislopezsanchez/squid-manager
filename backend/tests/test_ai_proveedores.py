@@ -5,6 +5,7 @@ import pytest
 
 from app.services import ai_providers, ai_service
 from app.services.ai_service import AiServiceError, generar_respuesta, listar_modelos, preguntar_agentico
+from dobles import BaseFalsa
 
 
 class Config:
@@ -23,14 +24,7 @@ class Resp:
     def json(self): return self._d
 
 
-class FakeDB:
-    def query(self, *_):
-        class Q:
-            def options(s, *a, **k): return s
-            def filter(s, *a, **k): return s
-            def order_by(s, *a, **k): return s
-            def all(s): return []
-        return Q()
+FakeDB = BaseFalsa
 
 
 # --- catálogo -----------------------------------------------------------------

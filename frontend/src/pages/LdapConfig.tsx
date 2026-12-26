@@ -5,6 +5,7 @@ import { IconCheck, IconClose } from '../components/Icons'
 import { api } from '../api/client'
 import { useToast } from '../components/Toast'
 import { LoadingState, ErrorState } from '../components/AsyncState'
+import { mensajeError } from '../utils/errores'
 
 /**
  * Valores de partida por tipo de directorio. Son un punto de partida, no una
@@ -44,7 +45,7 @@ export default function LdapConfig() {
   const cargar = () => {
     setLoading(true)
     api.getLdapConfig().then(r => { setConfig(r); setLoadError(false) })
-      .catch(e => { showToast(traducir("Error al cargar config LDAP"), 'error'); setLoadError(true) })
+      .catch(() => { showToast(traducir("Error al cargar config LDAP"), 'error'); setLoadError(true) })
       .finally(() => setLoading(false))
     api.resumenUsuarios().then(r => { setLdapUserCount(r.ldap); setLdapAusentes(r.ldap_ausentes) }).catch(() => {})
   }
@@ -57,8 +58,8 @@ export default function LdapConfig() {
       const result = await api.syncLdapUsers()
       showToast(traducir('Sincronizados {n} usuarios del directorio. Gestiónalos en Usuarios.', { n: result.synced }), 'success')
       api.resumenUsuarios().then(r => { setLdapUserCount(r.ldap); setLdapAusentes(r.ldap_ausentes) }).catch(() => {})
-    } catch (e: any) {
-      showToast(`Error al sincronizar: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error al sincronizar: ${mensajeError(e)}`, 'error')
     } finally {
       setSyncing(false)
     }
@@ -69,8 +70,8 @@ export default function LdapConfig() {
     try {
       await api.updateLdapConfig(config)
       showToast(traducir("Configuración LDAP guardada correctamente"))
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setSaving(false)
     }
@@ -91,8 +92,8 @@ export default function LdapConfig() {
       } else {
         showToast(traducir("Test LDAP falló"), 'warning')
       }
-    } catch (e: any) {
-      showToast(`Error en test: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error en test: ${mensajeError(e)}`, 'error')
     } finally {
       setTesting(false)
     }
@@ -298,7 +299,7 @@ export default function LdapConfig() {
                 const r = await api.disableMissingLdapUsers()
                 showToast(traducir("{n} usuarios deshabilitados", { n: r.deshabilitados }), 'success')
                 api.resumenUsuarios().then(x => { setLdapUserCount(x.ldap); setLdapAusentes(x.ldap_ausentes) }).catch(() => {})
-              } catch (e: any) { showToast(e.message, 'error') } finally { setDeshabilitando(false) }
+              } catch (e) { showToast(mensajeError(e), 'error') } finally { setDeshabilitando(false) }
             }}>{traducir("Deshabilitar los ausentes")}</button>
           </div>
         )}

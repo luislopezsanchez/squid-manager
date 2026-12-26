@@ -4,6 +4,7 @@ validación de compatibilidad con el modo 'passthru' del proxy padre."""
 import hashlib
 
 from app.routes.proxy_users import _generate_digest_ha1
+from dobles import ConsultaFalsa
 
 
 # --- HA1 ---------------------------------------------------------------
@@ -126,15 +127,7 @@ def test_cache_peer_lleva_no_digest_fixed_y_passthru():
 
 # --- Compatibilidad passthru vs auth local -------------------------------
 
-class _FakeQueryVacia:
-    def filter(self, *a, **k):
-        return self
-
-    def count(self):
-        return 0
-
-    def first(self):
-        return None
+_FakeQueryVacia = ConsultaFalsa
 
 
 class _FakeDBSinAuthLocal:

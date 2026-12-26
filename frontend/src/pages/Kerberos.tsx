@@ -4,6 +4,7 @@ import { api, notificarCambioPendiente, getToken } from '../api/client'
 import { useToast } from '../components/Toast'
 import { LoadingState, ErrorState } from '../components/AsyncState'
 import RequiereAplicar from '../components/RequiereAplicar'
+import { mensajeError } from '../utils/errores'
 
 export default function Kerberos() {
   const [config, setConfig] = useState<any>(null)
@@ -38,8 +39,8 @@ export default function Kerberos() {
       notificarCambioPendiente()
       showToast(traducir("Configuración de Kerberos guardada correctamente"), 'success')
       cargar()
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setSaving(false)
     }
@@ -54,8 +55,8 @@ export default function Kerberos() {
       notificarCambioPendiente()
       showToast(result.message || traducir("Keytab subido correctamente"), 'success')
       cargar()
-    } catch (err: any) {
-      showToast(err.message, 'error')
+    } catch (err) {
+      showToast(mensajeError(err), 'error')
     } finally {
       setUploading(false)
       if (keytabRef.current) keytabRef.current.value = ''
@@ -69,8 +70,8 @@ export default function Kerberos() {
       notificarCambioPendiente()
       showToast(traducir("Keytab eliminado"), 'success')
       cargar()
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setDeleting(false)
     }
@@ -96,8 +97,8 @@ export default function Kerberos() {
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
       showToast(traducir("Script descargado. Revisalo antes de correrlo: se ejecuta con permisos de administrador de dominio."), 'success')
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setDownloadingScript(false)
     }

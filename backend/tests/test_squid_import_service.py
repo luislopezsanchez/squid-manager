@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from app.services import squid_import_service as svc
+from dobles import ConsultaFalsa
 
 FIXTURES = Path(__file__).parent / "fixtures_import"
 
@@ -208,21 +209,7 @@ class _FakeAddedList(list):
     pass
 
 
-class _FakeQuery:
-    def __init__(self, items):
-        self._items = items
-
-    def all(self):
-        return self._items
-
-    def filter(self, *a, **k):
-        return self
-
-    def first(self):
-        return self._items[0] if self._items else None
-
-    def count(self):
-        return len(self._items)
+_FakeQuery = ConsultaFalsa
 
 
 class FakeDBImport:

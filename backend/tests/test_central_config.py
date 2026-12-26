@@ -15,36 +15,16 @@ from fastapi import HTTPException
 from app.models.central_config import CentralMonitorConfig
 from app.models.squid_settings import SquidSetting
 from app.routes.central import _requerir_habilitado, _squid_port
+from dobles import BaseFalsa, uno_o_nada
 
 
-class _FakeQuery:
-    def __init__(self, resultado):
-        self._resultado = resultado
-
-    def filter(self, *a, **k):
-        return self
-
-    def first(self):
-        return self._resultado
+def FakeDB(config):
+    return BaseFalsa({CentralMonitorConfig: uno_o_nada(config)})
 
 
-class FakeDB:
-    def __init__(self, config):
-        self._config = config
-
-    def query(self, model):
-        assert model is CentralMonitorConfig
-        return _FakeQuery(self._config)
-
-
-class FakeDBConSetting:
-    def __init__(self, valor):
-        self._valor = valor
-
-    def query(self, model):
-        assert model is SquidSetting
-        setting = SquidSetting(key="http_port", value=self._valor) if self._valor is not None else None
-        return _FakeQuery(setting)
+def FakeDBConSetting(valor):
+    setting = SquidSetting(key="http_port", value=valor) if valor is not None else None
+    return BaseFalsa({SquidSetting: uno_o_nada(setting)})
 
 
 def test_requerir_habilitado_sin_fila_de_config_rechaza():

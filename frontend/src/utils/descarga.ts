@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react'
 import { getToken } from '../api/client'
 import { traducir } from '../i18n'
 import { formatBytes } from './format'
+import { mensajeError } from './errores'
 
 /**
  * Descarga de archivos con la sesión del panel, con feedback real.
@@ -72,8 +73,8 @@ export function useDescarga(showToast: (msg: string, tipo?: 'success' | 'error' 
       } else {
         showToast(textoOk ?? traducir('Descarga lista'), 'success')
       }
-    } catch (e: any) {
-      showToast(`${traducir('Error en la descarga')}: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`${traducir('Error en la descarga')}: ${mensajeError(e)}`, 'error')
     } finally {
       setDescargando(false)
     }

@@ -2,11 +2,12 @@ import { siVisible } from '../utils/visible'
 import { traducir } from '../i18n'
 import { useState, useEffect, useCallback } from 'react'
 import { IconChevronLeft, IconChevronRight, IconDownload, IconSpinner, IconStop } from '../components/Icons'
-import { api, getToken } from '../api/client'
+import { api } from '../api/client'
 import { useToast } from '../components/Toast'
 import { LoadingState } from '../components/AsyncState'
 import { confirmar } from '../components/ConfirmDialog'
 import { useDescarga } from '../utils/descarga'
+import { mensajeError } from '../utils/errores'
 
 interface LogEntry {
   timestamp: number
@@ -79,8 +80,8 @@ export default function LogsViewer() {
     try {
       const result = await api.disconnectClient(ip)
       showToast(result.message)
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setDisconnecting('')
     }

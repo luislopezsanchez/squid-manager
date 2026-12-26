@@ -10,6 +10,7 @@ declarado del que esas ACLs puedan depender.
 """
 
 from app.services.parent_proxy_service import validar_proxy_auth_scheme_none
+from dobles import ConsultaFalsa
 
 
 class FakeParentProxy:
@@ -17,21 +18,7 @@ class FakeParentProxy:
         self.enabled = enabled
 
 
-class _FakeQuery:
-    def __init__(self, items):
-        self._items = items
-
-    def filter(self, *args):
-        return self
-
-    def all(self):
-        return self._items
-
-    def count(self):
-        return len(self._items)
-
-    def first(self):
-        return self._items[0] if self._items else None
+_FakeQuery = ConsultaFalsa
 
 
 class FakeDBValidacion:

@@ -10,6 +10,7 @@ dentro), ya que son funciones propias separadas justo para eso.
 from datetime import datetime
 
 from app.services import quota_service as qs
+from dobles import ConsultaFalsa
 
 
 class FakeGroupQuota:
@@ -45,18 +46,7 @@ class FakeDelayPool:
         self.enabled = True
 
 
-class _FakeQuery:
-    def __init__(self, items):
-        self._items = list(items)
-
-    def filter(self, *a, **k):
-        return self
-
-    def all(self):
-        return self._items
-
-    def first(self):
-        return self._items[0] if self._items else None
+_FakeQuery = ConsultaFalsa
 
 
 class FakeDB:

@@ -13,6 +13,7 @@ import pytest
 
 from app.services.squid_names import validar_lista_dominios, MAX_DOMINIOS_POR_CARGA
 from app.services import squid_service
+from dobles import ConsultaFalsa
 
 
 # --- Validación de la lista ------------------------------------------------
@@ -179,22 +180,7 @@ class _FakeAclRow:
         self.content_hash = content_hash
 
 
-class _FakeQuery:
-    def __init__(self, items):
-        self._items = items
-
-    def filter(self, *a, **k):
-        return self
-
-    def options(self, *a, **k):
-        # No-op: build_acl_list_files no usa defer() sobre esta consulta,
-        # pero otros callers de Acl sí (ver config_generator.py) y este doble
-        # se reusa como si fuera cualquier Session -aceptar la llamada sin
-        # romper es más realista que forzar a cada test a saber si aplica.
-        return self
-
-    def all(self):
-        return self._items
+_FakeQuery = ConsultaFalsa
 
 
 class _FakeDBAcls:

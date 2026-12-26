@@ -7,6 +7,7 @@ import { LoadingState, ErrorState } from '../components/AsyncState'
 import RequiereAplicar from '../components/RequiereAplicar'
 import Modal from '../components/Modal'
 import { confirmar } from '../components/ConfirmDialog'
+import { mensajeError } from '../utils/errores'
 import {
   IconTag, IconActivity, IconUsers, IconGroups, IconGlobe, IconEdit, IconTrash, IconClose, IconGauge,
 } from '../components/Icons'
@@ -179,7 +180,7 @@ export default function DelayPools() {
         await api.updateDelayPool(tecnica.id, { description: nombre, enabled: activa })
         notificarCambioPendiente(); loadPools(); setShowForm(false); resetForm()
         showToast(traducir("Regla actualizada"))
-      } catch (err: any) { setError(err.message) } finally { setGuardando(false) }
+      } catch (err) { setError(mensajeError(err)) } finally { setGuardando(false) }
       return
     }
     if (seleccion.length === 0) { setError(traducir("Elige a qué aplica la regla: pulsa alguno de los iconos.")); return }
@@ -195,8 +196,8 @@ export default function DelayPools() {
       else await api.createDelayPool(datos)
       notificarCambioPendiente(); loadPools(); setShowForm(false); resetForm()
       showToast(editingId ? traducir("Regla actualizada") : traducir("Regla creada"))
-    } catch (err: any) {
-      setError(err.message); showToast(`Error: ${err.message}`, 'error')
+    } catch (err) {
+      setError(mensajeError(err)); showToast(`Error: ${mensajeError(err)}`, 'error')
     } finally { setGuardando(false) }
   }
 
@@ -206,14 +207,14 @@ export default function DelayPools() {
       await api.deleteDelayPool(p.id)
       notificarCambioPendiente(); loadPools()
       showToast(traducir("Regla eliminada correctamente"))
-    } catch (e: any) { showToast(`Error: ${e.message}`, 'error') }
+    } catch (e) { showToast(`Error: ${mensajeError(e)}`, 'error') }
   }
 
   const handleToggle = async (p: DelayPool) => {
     try {
       await api.updateDelayPool(p.id, { enabled: !p.enabled })
       notificarCambioPendiente(); loadPools()
-    } catch (e: any) { showToast(`Error: ${e.message}`, 'error') }
+    } catch (e) { showToast(`Error: ${mensajeError(e)}`, 'error') }
   }
 
   // «Aplica a» de la tabla: chips con lo que elegiste (o la ACL de una regla antigua).

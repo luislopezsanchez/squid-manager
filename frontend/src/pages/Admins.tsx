@@ -1,10 +1,11 @@
 import { traducir } from '../i18n'
 import { IconEdit, IconTrash } from '../components/Icons'
 import { useState, useEffect } from 'react'
-import { api, getToken } from '../api/client'
+import { api } from '../api/client'
 import { useToast } from '../components/Toast'
 import { LoadingState, ErrorState } from '../components/AsyncState'
 import { confirmar } from '../components/ConfirmDialog'
+import { mensajeError } from '../utils/errores'
 
 interface AdminUser {
   id: number
@@ -65,8 +66,8 @@ export default function Admins() {
       }
       setShowModal(false)
       load()
-    } catch (e: any) {
-      showToast(e.message, 'error')
+    } catch (e) {
+      showToast(mensajeError(e), 'error')
     }
   }
 
@@ -76,8 +77,8 @@ export default function Admins() {
       await api.deleteAdmin(admin.id)
       showToast(traducir("Administrador eliminado"), 'success')
       load()
-    } catch (e: any) {
-      showToast(e.message, 'error')
+    } catch (e) {
+      showToast(mensajeError(e), 'error')
     }
   }
 
