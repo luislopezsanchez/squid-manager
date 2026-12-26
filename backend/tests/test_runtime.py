@@ -15,7 +15,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.services import metrics_service
+from app.services import metrics_red
 from app.services.runtime import get_runtime, reset_runtime
 from app.services.runtime.base import INTERNAL_SQUID_PORT
 from app.services.runtime.docker_runtime import DockerRuntime
@@ -150,9 +150,9 @@ def test_las_metricas_entienden_el_formato_nativo(monkeypatch):
         def read_stats_raw(self):
             return salida_nativa
 
-    monkeypatch.setattr(metrics_service, "get_runtime", lambda: RuntimeNativoFalso())
+    monkeypatch.setattr(metrics_red, "get_runtime", lambda: RuntimeNativoFalso())
 
-    datos = metrics_service._read_container_stats_raw()
+    datos = metrics_red._read_container_stats_raw()
 
     # Se prefiere eth0 sobre la suma de todas las interfaces.
     assert datos["rx_bytes"] == 5000000

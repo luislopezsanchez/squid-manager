@@ -92,7 +92,7 @@ class Agregado:
         self.lineas = 0
 
     def agregar(self, e: dict) -> None:
-        """`e` es una entrada ya parseada (metrics_service._parse_log_line)."""
+        """`e` es una entrada ya parseada (metrics_parse._parse_log_line)."""
         h = _hora(e["timestamp"])
         b = e["bytes"]
         denied = bool(e["denied"])
@@ -316,7 +316,7 @@ def tick() -> dict:
     """Pone al día los agregados. Idempotente entre llamadas: lo ya contado
     no se vuelve a contar (offset + archivos marcados)."""
     global _ready
-    from app.services.metrics_service import _parse_log_line as parse
+    from app.services.metrics_parse import _parse_log_line as parse
 
     with _lock:
         db = SessionLocal()
