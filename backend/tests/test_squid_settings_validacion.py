@@ -10,35 +10,11 @@ from fastapi import HTTPException
 
 import app.routes.squid_config as squid_config
 from app.routes.squid_config import SettingUpdate, update_setting
+from dobles import BaseFalsa, uno_o_nada
 
 
-class _FakeQuery:
-    def __init__(self, existente=None):
-        self._existente = existente
-
-    def filter(self, *a, **k):
-        return self
-
-    def first(self):
-        return self._existente
-
-
-class _FakeDB:
-    def __init__(self, existente=None):
-        self._existente = existente
-        self.agregados = []
-
-    def query(self, *a, **k):
-        return _FakeQuery(self._existente)
-
-    def add(self, obj):
-        self.agregados.append(obj)
-
-    def flush(self):
-        pass
-
-    def commit(self):
-        pass
+def _FakeDB(existente=None):
+    return BaseFalsa(filas=uno_o_nada(existente))
 
 
 class _FakeAdmin:

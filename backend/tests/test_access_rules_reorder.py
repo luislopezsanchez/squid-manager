@@ -23,32 +23,8 @@ class _FakeRule:
         self.order = order
 
 
-class _FakeQuery:
-    def __init__(self, rows):
-        self._rows = rows
-
-    def filter(self, *a, **k):
-        return self
-
-    def order_by(self, *a, **k):
-        return self
-
-    def all(self):
-        return self._rows
-
-
-class _FakeDB:
-    def __init__(self, reglas):
-        self._reglas = reglas
-
-    def query(self, *a, **k):
-        return _FakeQuery(list(self._reglas))
-
-    def add(self, obj):
-        pass
-
-    def commit(self):
-        pass
+def _FakeDB(reglas):
+    return BaseFalsa(filas=reglas)
 
 
 class _FakeAdmin:
@@ -90,6 +66,7 @@ def test_reorden_valido_se_aplica():
 # --- Insertar sin pisar (evita órdenes duplicados/negativos) ----------------
 
 from app.routes.access_rules import _calcular_corrimiento
+from dobles import BaseFalsa
 
 
 def test_sin_colision_no_corre_nada():

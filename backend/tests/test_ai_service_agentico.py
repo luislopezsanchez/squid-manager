@@ -9,29 +9,10 @@ import pytest
 
 import app.services.ai_service as ai_service
 from app.services.ai_service import AiServiceError, preguntar_agentico
+from dobles import BaseFalsa
 
 
-class _FakeQueryVacia:
-    def options(self, *a, **k):
-        return self
-
-    def filter(self, *a, **k):
-        return self
-
-    def order_by(self, *a, **k):
-        return self
-
-    def all(self):
-        return []
-
-
-class FakeDB:
-    """Sin datos: estos tests prueban el BUCLE agéntico (cuántas rondas,
-    qué se le pasa al modelo), no el contenido real de cada herramienta
-    -eso ya lo cubre test_ai_tools.py."""
-
-    def query(self, model):
-        return _FakeQueryVacia()
+FakeDB = BaseFalsa  # sin datos: se prueba el bucle agentico, no las herramientas
 
 
 class FakeConfig:

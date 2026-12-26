@@ -4,6 +4,7 @@ app/services/quota_service.py."""
 from datetime import datetime
 
 from app.services import quota_service as qs
+from dobles import ConsultaFalsa
 
 
 def test_acl_name_cuota_usa_el_id_de_la_cuota_no_el_nombre_de_usuario():
@@ -63,18 +64,7 @@ class FakeDelayPool:
         self.enabled = True
 
 
-class _FakeQuery:
-    def __init__(self, items):
-        self._items = list(items)
-
-    def filter(self, *a, **k):
-        return self
-
-    def all(self):
-        return self._items
-
-    def first(self):
-        return self._items[0] if self._items else None
+_FakeQuery = ConsultaFalsa
 
 
 class FakeDB:
