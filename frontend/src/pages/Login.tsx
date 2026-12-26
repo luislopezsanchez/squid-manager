@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react'
 import { api, setToken } from '../api/client'
 import AuthShell from '../components/AuthShell'
 import { IconSpinner, IconAlert } from '../components/Icons'
+import { mensajeError } from '../utils/errores'
 
 export default function Login() {
   const [username, setUsername] = useState('')
@@ -35,8 +36,8 @@ export default function Login() {
       }
       localStorage.removeItem('mustChangePassword')
       window.location.href = '/'
-    } catch (err: any) {
-      setError(err.message || 'No se pudo iniciar sesión')
+    } catch (err) {
+      setError(mensajeError(err) || 'No se pudo iniciar sesión')
     } finally {
       setLoading(false)
     }

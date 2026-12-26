@@ -5,6 +5,7 @@ import Modal from '../../components/Modal'
 import { normalizarUsername } from '../../utils/usernames'
 import { TAMANO_UNITS, VELOCIDAD_UNITS, detectarUnidad } from '../../utils/quotaUnits'
 import { Quota, CopyField } from './partes'
+import { mensajeError } from '../../utils/errores'
 
 export function PasswordModal({ username, onClose, onSetPassword, onGenerate }: {
   username: string
@@ -25,8 +26,8 @@ export function PasswordModal({ username, onClose, onSetPassword, onGenerate }: 
       const pass = await onGenerate()
       setResult(pass)
       setMode('result')
-    } catch (e: any) {
-      setErr(e.message)
+    } catch (e) {
+      setErr(mensajeError(e))
     } finally {
       setBusy(false)
     }
@@ -40,8 +41,8 @@ export function PasswordModal({ username, onClose, onSetPassword, onGenerate }: 
       await onSetPassword(manualPassword)
       setResult(manualPassword)
       setMode('result')
-    } catch (e: any) {
-      setErr(e.message)
+    } catch (e) {
+      setErr(mensajeError(e))
     } finally {
       setBusy(false)
     }
@@ -148,8 +149,8 @@ export function QuotaModal({ usernames, existing, onClose, onSave, onRemove }: {
         quota_throttle_bytes_per_sec: accion === 'throttle' ? Math.round(velocidad * velocidadUnidad) : undefined,
       })
       onClose()
-    } catch (e: any) {
-      setErr(e.message)
+    } catch (e) {
+      setErr(mensajeError(e))
     } finally {
       setBusy(false)
     }
@@ -162,8 +163,8 @@ export function QuotaModal({ usernames, existing, onClose, onSave, onRemove }: {
     try {
       await onRemove()
       onClose()
-    } catch (e: any) {
-      setErr(e.message)
+    } catch (e) {
+      setErr(mensajeError(e))
       setBusy(false)
     }
   }
@@ -337,8 +338,8 @@ export function ModalEditarUsuario({ username, displayName, email, onClose, onSa
     try {
       await onSave(value, correo)
       onClose()
-    } catch (e: any) {
-      setErr(e.message)
+    } catch (e) {
+      setErr(mensajeError(e))
     } finally {
       setBusy(false)
     }

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { api, clearToken } from '../api/client'
 import AuthShell from '../components/AuthShell'
 import { IconSpinner, IconAlert } from '../components/Icons'
+import { mensajeError } from '../utils/errores'
 
 const MIN_LENGTH = 10
 
@@ -48,8 +49,8 @@ export default function ChangePassword() {
       // mustChangePassword desde localStorage.
       clearToken()
       window.location.href = '/login'
-    } catch (err: any) {
-      setError(err.message || 'No se pudo cambiar la contraseña')
+    } catch (err) {
+      setError(mensajeError(err) || 'No se pudo cambiar la contraseña')
     } finally {
       setLoading(false)
     }

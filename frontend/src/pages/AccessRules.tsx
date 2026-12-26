@@ -7,6 +7,7 @@ import { LoadingState, ErrorState } from '../components/AsyncState'
 import RequiereAplicar from '../components/RequiereAplicar'
 import Modal from '../components/Modal'
 import { confirmar } from '../components/ConfirmDialog'
+import { mensajeError } from '../utils/errores'
 
 interface AccessRule {
   id: number
@@ -137,7 +138,7 @@ export default function AccessRules() {
 
   const loadRules = () => {
     api.listAccessRules().then(r => { setRules(r); setLoadError(false) })
-      .catch(e => { showToast(traducir("Error al cargar reglas"), 'error'); setLoadError(true) })
+      .catch(() => { showToast(traducir("Error al cargar reglas"), 'error'); setLoadError(true) })
       .finally(() => setLoading(false))
   }
 
@@ -162,9 +163,9 @@ export default function AccessRules() {
       setEditingId(null)
       setShowForm(false)
       loadRules()
-    } catch (err: any) {
-      setError(err.message)
-      showToast(`Error: ${err.message}`, 'error')
+    } catch (err) {
+      setError(mensajeError(err))
+      showToast(`Error: ${mensajeError(err)}`, 'error')
     }
   }
 
@@ -181,7 +182,7 @@ export default function AccessRules() {
       notificarCambioPendiente()
       loadRules()
       showToast(traducir("Regla eliminada correctamente"))
-    } catch (e: any) { showToast(`Error: ${e.message}`, 'error') }
+    } catch (e) { showToast(`Error: ${mensajeError(e)}`, 'error') }
   }
 
   const aplicarNuevoOrden = async (newRules: AccessRule[]) => {
@@ -190,8 +191,8 @@ export default function AccessRules() {
       await api.reorderRules(newRules.map(r => r.id))
       notificarCambioPendiente()
       showToast(traducir("Orden de reglas actualizado"))
-    } catch (e: any) {
-      showToast(`Error al reordenar: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error al reordenar: ${mensajeError(e)}`, 'error')
       loadRules()
     }
   }

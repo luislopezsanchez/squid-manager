@@ -155,7 +155,7 @@ export function TopListas({ data, userSort, setUserSort, domainSort, setDomainSo
             <p className="text-sm text-ink-3">{traducir("No se detectaron IPs con más de un usuario en esta ventana.")}</p>
           ) : (
             <div className="space-y-3 flex-1">
-              {data.ips_compartidas.map((row, i) => (
+              {data.ips_compartidas.map((row) => (
                 <div key={row.ip} className="flex items-center justify-between text-sm gap-2">
                   <div className="min-w-0">
                     <span className="font-mono text-xs text-ink-2">{row.ip}</span>

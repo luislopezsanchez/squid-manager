@@ -4,6 +4,7 @@ import { IconCheck, IconClose } from '../components/Icons'
 import { api } from '../api/client'
 import { useToast } from '../components/Toast'
 import { LoadingState, ErrorState } from '../components/AsyncState'
+import { mensajeError } from '../utils/errores'
 
 // El facility es una «etiqueta de origen» del mensaje: el SIEM la usa para filtrar o enrutar. No
 // cambia lo que se envía ni la seguridad; solo debe ser algo que el receptor sepa distinguir.
@@ -42,8 +43,8 @@ export default function SyslogConfig() {
     try {
       const result = await api.updateSyslogConfig(config)
       showToast(result.message, 'success')
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setSaving(false)
     }
@@ -55,8 +56,8 @@ export default function SyslogConfig() {
     try {
       const result = await api.testSyslog(config)
       setTestResult({ ok: result.status === 'ok', message: result.message })
-    } catch (e: any) {
-      setTestResult({ ok: false, message: e.message })
+    } catch (e) {
+      setTestResult({ ok: false, message: mensajeError(e) })
     } finally {
       setTesting(false)
     }

@@ -4,6 +4,7 @@ import { api, isSuperadmin } from '../api/client'
 import { useToast } from '../components/Toast'
 import { LoadingState, ErrorState } from '../components/AsyncState'
 import { refrescarModulos } from '../utils/modules'
+import { mensajeError } from '../utils/errores'
 
 interface Modulo { key: string; enabled: boolean; default: boolean; titulo: string; descripcion: string }
 
@@ -44,7 +45,7 @@ export default function Modulos() {
       await refrescarModulos()
       await cargar()
       showToast(!m.enabled ? traducir("Módulo activado") : traducir("Módulo desactivado"))
-    } catch (e: any) { showToast(`Error: ${e.message}`, 'error') } finally { setGuardando(null) }
+    } catch (e) { showToast(`Error: ${mensajeError(e)}`, 'error') } finally { setGuardando(null) }
   }
 
   return (

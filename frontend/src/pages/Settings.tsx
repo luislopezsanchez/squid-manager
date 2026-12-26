@@ -4,6 +4,7 @@ import { api, notificarCambioPendiente } from '../api/client'
 import { useToast } from '../components/Toast'
 import { LoadingState, ErrorState } from '../components/AsyncState'
 import { ZonaHoraria } from '../components/ZonaHoraria'
+import { mensajeError } from '../utils/errores'
 
 interface Setting {
   value: string
@@ -54,8 +55,8 @@ export default function Settings() {
     setDnsResult(null)
     try {
       setDnsResult(await api.testDns(settings['dns_nameservers']?.value || ''))
-    } catch (e: any) {
-      setDnsResult({ ok: false, message: e.message })
+    } catch (e) {
+      setDnsResult({ ok: false, message: mensajeError(e) })
     } finally {
       setTestingDns(false)
     }
@@ -63,7 +64,7 @@ export default function Settings() {
 
   const loadSettings = () => {
     api.getSettings().then(r => { setSettings(r); setLoadError(false) })
-      .catch(e => { showToast(traducir("Error al cargar configuración"), 'error'); setLoadError(true) })
+      .catch(() => { showToast(traducir("Error al cargar configuración"), 'error'); setLoadError(true) })
       .finally(() => setLoading(false))
   }
 
@@ -77,9 +78,9 @@ export default function Settings() {
       await api.updateSetting(key, setting.value, setting.category, setting.description || '')
       notificarCambioPendiente()
       showToast(traducir('Configuración «{k}» guardada correctamente', { k: key }))
-    } catch (e: any) {
-      setError(e.message)
-      showToast(`Error al guardar: ${e.message}`, 'error')
+    } catch (e) {
+      setError(mensajeError(e))
+      showToast(`Error al guardar: ${mensajeError(e)}`, 'error')
     } finally {
       setSaving(null)
     }

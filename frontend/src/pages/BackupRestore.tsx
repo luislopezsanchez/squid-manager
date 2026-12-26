@@ -7,6 +7,7 @@ import Modal from '../components/Modal'
 import RequiereAplicar from '../components/RequiereAplicar'
 import { confirmar } from '../components/ConfirmDialog'
 import { formatBytes } from '../utils/format'
+import { mensajeError } from '../utils/errores'
 
 function guardarArchivo(blob: Blob, nombre: string) {
   const u = URL.createObjectURL(blob)
@@ -49,7 +50,7 @@ function CrearBackupModal({ onClose, onHecho }: { onClose: () => void; onHecho: 
       guardarArchivo(blob, `squidmanager-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '').replace(/-/g, '')}.smbackup`)
       onHecho(traducir("Backup creado ({tam})", { tam: formatBytes(blob.size) }))
       onClose()
-    } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
+    } catch (e) { setErr(mensajeError(e)) } finally { setBusy(false) }
   }
 
   return (
@@ -144,7 +145,7 @@ function Restaurar({ showToast }: { showToast: (m: string, t?: 'success' | 'erro
     if (!archivo) return
     setBusy(true); setErr('')
     try { setInforme(await api.restoreBackupV2(archivo, clave, modo, true, false)) }
-    catch (e: any) { setErr(e.message); setInforme(null) } finally { setBusy(false) }
+    catch (e) { setErr(mensajeError(e)); setInforme(null) } finally { setBusy(false) }
   }
 
   const restaurar = async () => {
@@ -160,7 +161,7 @@ function Restaurar({ showToast }: { showToast: (m: string, t?: 'success' | 'erro
       if (r.status === 'parcial') showToast(traducir("Backup restaurado, pero no se pudo aplicar a Squid"), 'warning')
       else showToast(traducir("Backup restaurado"), 'success')
       setInforme({ ...r, hecho: true })
-    } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
+    } catch (e) { setErr(mensajeError(e)) } finally { setBusy(false) }
   }
 
   const restaurarLegado = async () => {
@@ -172,7 +173,7 @@ function Restaurar({ showToast }: { showToast: (m: string, t?: 'success' | 'erro
       notificarCambioPendiente()
       showToast(traducir("Backup restaurado: {a} ACLs, {r} reglas, {u} usuarios", { a: r.details.acls, r: r.details.rules, u: r.details.users }), 'success')
       setArchivo(null)
-    } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
+    } catch (e) { setErr(mensajeError(e)) } finally { setBusy(false) }
   }
 
   const b = informe?.backup
@@ -294,7 +295,7 @@ function Migrar({ showToast }: { showToast: (m: string, t?: 'success' | 'error' 
     if (files.length === 0) return
     setAnalizando(true); setInforme(null); setResultado(null)
     try { const inf = await api.analyzeSquidConf(files); setImportarDns(!inf.dns || inf.dns.alcanzable); setInforme(inf) }
-    catch (err: any) { showToast(err.message, 'error') } finally { setAnalizando(false); if (inputRef.current) inputRef.current.value = '' }
+    catch (err) { showToast(mensajeError(err), 'error') } finally { setAnalizando(false); if (inputRef.current) inputRef.current.value = '' }
   }
 
   const aplicar = async () => {
@@ -305,7 +306,7 @@ function Migrar({ showToast }: { showToast: (m: string, t?: 'success' | 'error' 
       notificarCambioPendiente()
       setResultado(r.details); setInforme(null)
       showToast(traducir("Importación aplicada"), 'success')
-    } catch (err: any) { showToast(err.message, 'error') } finally { setAplicando(false) }
+    } catch (err) { showToast(mensajeError(err), 'error') } finally { setAplicando(false) }
   }
 
   const r = informe?.resumen

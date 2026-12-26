@@ -10,6 +10,7 @@ import { IconRefresh, IconUpload, IconEdit, IconTrash } from '../components/Icon
 import { LoadingState, ErrorState } from '../components/AsyncState'
 import { normalizarNombreAcl } from '../utils/aclNames'
 import { confirmar } from '../components/ConfirmDialog'
+import { mensajeError } from '../utils/errores'
 
 interface Categoria {
   id: number
@@ -234,9 +235,9 @@ export default function Categorias() {
       setEditingCat(null)
       setShowForm(false)
       cargar()
-    } catch (err: any) {
-      setError(err.message)
-      showToast(`Error: ${err.message}`, 'error')
+    } catch (err) {
+      setError(mensajeError(err))
+      showToast(`Error: ${mensajeError(err)}`, 'error')
     }
   }
 
@@ -286,8 +287,8 @@ export default function Categorias() {
       setBulkDescription('')
       if (bulkFileRef.current) bulkFileRef.current.value = ''
       cargar()
-    } catch (err: any) {
-      showToast(`Error: ${err.message}`, 'error')
+    } catch (err) {
+      showToast(`Error: ${mensajeError(err)}`, 'error')
     } finally {
       setBulkBusy(false)
     }
@@ -300,7 +301,7 @@ export default function Categorias() {
       notificarCambioPendiente()
       cargar()
       showToast(traducir("Categoría eliminada correctamente"))
-    } catch (e: any) { showToast(`Error: ${e.message}`, 'error') }
+    } catch (e) { showToast(`Error: ${mensajeError(e)}`, 'error') }
   }
 
   // --- Categorías predefinidas (HaGeZi) ---
@@ -316,8 +317,8 @@ export default function Categorias() {
         traducir("Categorías de HaGeZi cargadas") + `: ${exitosas}/${(result.resultados || []).length}`
       )
       cargar()
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setHagenziBusy(false)
     }
@@ -331,8 +332,8 @@ export default function Categorias() {
       await api.syncCategoryNow(id)
       notificarCambioPendiente()
       cargar()
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setSyncingId(null)
     }

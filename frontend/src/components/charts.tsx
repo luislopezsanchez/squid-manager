@@ -256,13 +256,12 @@ export function MapaCalor({ matriz, formato }: { matriz: number[][]; formato: (n
 /** Tarjeta de indicador con variación contra el periodo anterior.
  * `masEsMejor=false` invierte el color (más errores o más bloqueos no es «bueno»);
  * el sentido siempre se dice con flecha y texto. */
-export function Indicador({ titulo, valor, actual, anterior, masEsMejor = true, formatoDelta, ayuda }: {
+export function Indicador({ titulo, valor, actual, anterior, masEsMejor = true, ayuda }: {
   titulo: string
   valor: string
   actual: number | null
   anterior: number | null
   masEsMejor?: boolean
-  formatoDelta?: (n: number) => string
   ayuda?: string
 }) {
   let delta: { texto: string; tono: string; flecha: string } | null = null

@@ -1,7 +1,6 @@
 import { siVisible } from '../utils/visible'
 import { traducir } from '../i18n'
 import { useState, useEffect, useRef } from 'react'
-import type { ReactNode } from 'react'
 import { api } from '../api/client'
 import { useToast } from '../components/Toast'
 import { IconRefresh, IconEdit, IconTrash, IconUpload, IconClose, IconBan, IconLink, IconAlert } from '../components/Icons'
@@ -9,6 +8,7 @@ import { LoadingState, ErrorState } from '../components/AsyncState'
 import { confirmar } from '../components/ConfirmDialog'
 import { FormNodo, Node, NodeStatus, InfoTipCentral, ArbolNodo, ArbolConZoom, ArbolErrorBoundary } from './panelCentral/arbol'
 import { ModalDetalleNodo, ModalFormNodo } from './panelCentral/modales'
+import { mensajeError } from '../utils/errores'
 
 // "squidmanager" (otra instancia con login) o "squid_basico" (Squid puro,
 // sin panel -se lee su Cache Manager directo). Ver MonitoredNode.tipo.
@@ -48,8 +48,8 @@ export default function PanelCentral() {
       const nuevo = await api.updateCentralConfig(checked, config?.monitorizar_hijos ?? true)
       setConfig(nuevo)
       if (checked) { loadNodes(); loadEstado() }
-    } catch (e: any) {
-      showToast(`${traducir("Error")}: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`${traducir("Error")}: ${mensajeError(e)}`, 'error')
     } finally {
       setSavingConfig(false)
     }
@@ -62,8 +62,8 @@ export default function PanelCentral() {
       const nuevo = await api.updateCentralConfig(config.enabled, checked)
       setConfig(nuevo)
       loadEstado()
-    } catch (e: any) {
-      showToast(`${traducir("Error")}: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`${traducir("Error")}: ${mensajeError(e)}`, 'error')
     } finally {
       setSavingConfig(false)
     }
@@ -176,8 +176,8 @@ export default function PanelCentral() {
         id: editingId ?? undefined,
       })
       setTestResult(resultado)
-    } catch (e: any) {
-      setTestResult({ status: 'error', message: e.message })
+    } catch (e) {
+      setTestResult({ status: 'error', message: mensajeError(e) })
     } finally {
       setTesting(false)
     }
@@ -202,8 +202,8 @@ export default function PanelCentral() {
       setShowForm(false)
       loadNodes()
       loadEstado()
-    } catch (e: any) {
-      showToast(`${traducir("Error")}: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`${traducir("Error")}: ${mensajeError(e)}`, 'error')
     }
   }
 
@@ -214,8 +214,8 @@ export default function PanelCentral() {
       showToast(traducir("Nodo eliminado"))
       loadNodes()
       loadEstado()
-    } catch (e: any) {
-      showToast(`${traducir("Error")}: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`${traducir("Error")}: ${mensajeError(e)}`, 'error')
     }
   }
 
@@ -236,8 +236,8 @@ export default function PanelCentral() {
         : traducir('Nodo "{n}" desconectado', { n: node.name }))
       loadNodes()
       loadEstado()
-    } catch (e: any) {
-      showToast(`${traducir("Error")}: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`${traducir("Error")}: ${mensajeError(e)}`, 'error')
     } finally {
       setTogglingId(null)
     }
@@ -256,8 +256,8 @@ export default function PanelCentral() {
       } else {
         showToast(resultado.message, 'error')
       }
-    } catch (e: any) {
-      showToast(`${traducir("Error")}: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`${traducir("Error")}: ${mensajeError(e)}`, 'error')
     } finally {
       setSyncingId(null)
     }

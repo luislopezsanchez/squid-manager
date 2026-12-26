@@ -3,7 +3,7 @@ import { traducir } from '../i18n'
 import { api } from '../api/client'
 import { formatBytes, formatNumber } from '../utils/format'
 import { LoadingState } from './AsyncState'
-import { GraficoBarras, GraficoTiempo, Indicador, MapaCalor, TarjetaGrafico, ESTADO, MARCA, SERIE } from './charts'
+import { GraficoBarras, GraficoTiempo, Indicador, MapaCalor, TarjetaGrafico, MARCA, SERIE } from './charts'
 
 type Ventana = '24h' | '7d' | '30d'
 const VENTANAS: { id: Ventana; etiqueta: string }[] = [

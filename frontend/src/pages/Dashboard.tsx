@@ -12,6 +12,7 @@ import { LineAreaChart } from '../components/LineAreaChart'
 import { TimelinePoint, DashboardData, InfoTip, SysMetric, formatDesde, CardBadge, formatUptime, leerCacheDashboard, guardarCacheDashboard } from './dashboard/partes'
 import { TopListas } from './dashboard/TopListas'
 import { TarjetasPrincipales } from './dashboard/Tarjetas'
+import { mensajeError } from '../utils/errores'
 
 export default function Dashboard() {
   const [data, setData] = useState<DashboardData | null>(() => leerCacheDashboard())
@@ -117,8 +118,8 @@ export default function Dashboard() {
     try {
       const result = await api.startSquid()
       showToast(result.message, result.ok ? 'success' : 'warning')
-    } catch (e: any) {
-      showToast(e.message, 'error')
+    } catch (e) {
+      showToast(mensajeError(e), 'error')
     } finally {
       setStartingSquid(false)
       loadData()

@@ -379,7 +379,7 @@ export function ArbolConZoom({ children, dependenciaAjuste }: { children: React.
     ajustarAPantalla()
     window.addEventListener('resize', ajustarAPantalla)
     return () => window.removeEventListener('resize', ajustarAPantalla)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [dependenciaAjuste])
 
   // Se mantiene siempre al día con el zoom actual, sin depender del cierre
@@ -418,7 +418,7 @@ export function ArbolConZoom({ children, dependenciaAjuste }: { children: React.
     }
     viewport.addEventListener('wheel', onWheelNativo, { passive: false })
     return () => viewport.removeEventListener('wheel', onWheelNativo)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [])
 
   const zoomBoton = (delta: number) => {

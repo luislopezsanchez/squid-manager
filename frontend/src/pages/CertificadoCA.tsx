@@ -1,7 +1,7 @@
 import { traducir } from '../i18n'
 import { useState, useEffect } from 'react'
 import { IconApple, IconDownload, IconFirefox, IconLinux, IconWindows } from '../components/Icons'
-import { api, getToken } from '../api/client'
+import { getToken } from '../api/client'
 import { useToast } from '../components/Toast'
 import { LoadingState } from '../components/AsyncState'
 

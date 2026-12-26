@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { traducir } from '../i18n'
 import { api } from '../api/client'
 import { useToast } from './Toast'
+import { mensajeError } from '../utils/errores'
 
 interface Estado {
   zona: string | null; zona_sistema: string; zona_efectiva: string
@@ -35,8 +36,8 @@ export function ZonaHoraria() {
       const e = await api.setTimezone(zona || null)
       setEstado(e)
       showToast(traducir("Zona horaria guardada. Las cuotas y los gráficos por día ya la usan."), 'success')
-    } catch (e: any) {
-      showToast(e.message, 'error')
+    } catch (e) {
+      showToast(mensajeError(e), 'error')
     } finally {
       setGuardando(false)
     }

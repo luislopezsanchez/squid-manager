@@ -3,6 +3,7 @@ import { traducir } from '../i18n'
 import { api, getToken } from '../api/client'
 import Modal from './Modal'
 import { IconDownload, IconSpinner, IconUpload, IconCheck, IconAlert } from './Icons'
+import { mensajeError } from '../utils/errores'
 
 /** Credenciales generadas (carga masiva o «Generar credenciales» a varios):
  * se muestran UNA sola vez, con copiar y descargar CSV -no se guardan en
@@ -103,7 +104,7 @@ export function ImportarUsuariosModal({ onClose, onImportado }: {
         setProgreso({ hechos: e.hechos, total: e.total, fase: e.fase, segundos: e.segundos })
         if (e.estado === 'terminada') { onImportado(e.informe); onClose(); return }
       }
-    } catch (e: any) { setErr(e.message); setProgreso(null) } finally { setBusy(false) }
+    } catch (e) { setErr(mensajeError(e)); setProgreso(null) } finally { setBusy(false) }
   }
 
   const hayAlgo = informe && (informe.a_crear + informe.a_actualizar) > 0

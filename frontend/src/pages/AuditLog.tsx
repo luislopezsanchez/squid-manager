@@ -85,7 +85,7 @@ export default function AuditLog() {
       setEntries(data.entries)
       setTotal(data.total)
       setLoadError(false)
-    }).catch(e => { showToast(traducir("Error al cargar auditoría"), 'error'); setLoadError(true) })
+    }).catch(() => { showToast(traducir("Error al cargar auditoría"), 'error'); setLoadError(true) })
       .finally(() => setLoading(false))
 
     api.auditStats().then(setStats).catch(console.error)

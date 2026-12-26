@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { useToast } from '../components/Toast'
 import { useModulos } from '../utils/modules'
 import { IconMail, IconInfo, IconFile, IconAssistant, IconCheck, IconShield } from '../components/Icons'
+import { mensajeError } from '../utils/errores'
 
 interface Info {
   app_version: string; deploy_mode: string; squid_version: string; sistema: string; python: string; panel_activo_desde_horas: number
@@ -61,8 +62,8 @@ export default function Contacto() {
         r.enviado_por_email ? 'success' : 'warning',
       )
       setMensaje(''); setEmailRespuesta('')
-    } catch (e: any) {
-      showToast(e.message, 'error')
+    } catch (e) {
+      showToast(mensajeError(e), 'error')
     } finally {
       setEnviando(false)
     }

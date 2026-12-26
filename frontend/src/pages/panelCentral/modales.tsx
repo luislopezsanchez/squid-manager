@@ -1,6 +1,5 @@
 import { traducir } from '../../i18n'
 import { useState, useEffect } from 'react'
-import type { ReactNode } from 'react'
 import { api } from '../../api/client'
 import { formatNumber, formatBytes } from '../../utils/format'
 import { IconClose } from '../../components/Icons'

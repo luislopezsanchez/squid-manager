@@ -6,9 +6,10 @@ import { useToast } from '../components/Toast'
 import { LoadingState, ErrorState } from '../components/AsyncState'
 import RequiereAplicar from '../components/RequiereAplicar'
 import Modal from '../components/Modal'
-import { IconSpinner, IconFolder, IconTrash } from '../components/Icons'
+import { IconFolder, IconTrash } from '../components/Icons'
 import { normalizarNombreAcl } from '../utils/aclNames'
 import { confirmar } from '../components/ConfirmDialog'
+import { mensajeError } from '../utils/errores'
 
 interface Group {
   id: number
@@ -236,7 +237,7 @@ export default function Groups() {
       setShowForm(false)
       loadGroups()
       showToast(`Grupo "${newGroup.name}" creado`)
-    } catch (err: any) { showToast(`Error: ${err.message}`, 'error') }
+    } catch (err) { showToast(`Error: ${mensajeError(err)}`, 'error') }
   }
 
   const handleDelete = async (id: number, name: string) => {
@@ -246,7 +247,7 @@ export default function Groups() {
       notificarCambioPendiente()
       loadGroups()
       showToast(`Grupo "${name}" eliminado`)
-    } catch (e: any) { showToast(`Error: ${e.message}`, 'error') }
+    } catch (e) { showToast(`Error: ${mensajeError(e)}`, 'error') }
   }
 
   // Añadir/quitar miembros es OPTIMISTA: la pantalla cambia al instante y, si
@@ -266,9 +267,9 @@ export default function Groups() {
     try {
       await api.addGroupMember(groupId, username)
       notificarCambioPendiente()
-    } catch (e: any) {
+    } catch (e) {
       loadGroups()
-      showToast(`Error: ${e.message}`, 'error')
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     }
   }
 
@@ -277,9 +278,9 @@ export default function Groups() {
     try {
       await api.removeGroupMember(groupId, username)
       notificarCambioPendiente()
-    } catch (e: any) {
+    } catch (e) {
       loadGroups()
-      showToast(`Error: ${e.message}`, 'error')
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     }
   }
 

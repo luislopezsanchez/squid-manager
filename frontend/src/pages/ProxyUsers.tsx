@@ -15,6 +15,7 @@ import { CredencialesModal, ImportarUsuariosModal } from '../components/Usuarios
 import { useDescarga } from '../utils/descarga'
 import { LocalUser, LdapUserRow, UnifiedUser, Quota, formatFechaHora, formatFecha } from './proxyUsers/partes'
 import { PasswordModal, QuotaModal, ModalCrearUsuario, ModalEditarUsuario, ThOrden } from './proxyUsers/modales'
+import { mensajeError } from '../utils/errores'
 
 export default function ProxyUsers() {
   const [localUsers, setLocalUsers] = useState<LocalUser[]>([])
@@ -265,9 +266,9 @@ export default function ProxyUsers() {
       setShowForm(false)
       loadUsers()
       showToast(`Usuario "${newUser.username}" creado correctamente`)
-    } catch (err: any) {
-      setError(err.message)
-      showToast(`Error: ${err.message}`, 'error')
+    } catch (err) {
+      setError(mensajeError(err))
+      showToast(`Error: ${mensajeError(err)}`, 'error')
     }
   }
 
@@ -282,8 +283,8 @@ export default function ProxyUsers() {
       const result = u.source === 'local' ? await api.toggleUser(u.id) : await api.toggleLdapUser(u.id)
       loadUsers()
       showToast(`Usuario "${result.username}" ${result.enabled ? traducir('activado') : traducir('desactivado')}`)
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setRowPending(u, false)
     }
@@ -303,8 +304,8 @@ export default function ProxyUsers() {
       notificarCambioPendiente()
       loadUsers()
       showToast(traducir("Usuario eliminado correctamente"))
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setRowPending(u, false)
     }
@@ -383,8 +384,8 @@ export default function ProxyUsers() {
         ? traducir("{ok} usuarios procesados, {om} omitidos: {detalle}", { ok: r.ok.length, om: r.omitidos.length, detalle: r.omitidos.slice(0, 3).map((o: any) => `${o.usuario} (${o.motivo})`).join('; ') })
         : traducir("{ok} usuarios procesados", { ok: r.ok.length })
       showToast(aviso, r.omitidos?.length ? 'warning' : 'success')
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setMasivoBusy(false)
     }

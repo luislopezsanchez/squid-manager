@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { api, type EstadoCanal } from '../api/client'
 import { useToast } from '../components/Toast'
 import { LoadingState, ErrorState } from '../components/AsyncState'
+import { mensajeError } from '../utils/errores'
 
 interface NotifConfig {
   email_enabled: boolean
@@ -119,8 +120,8 @@ export default function Notifications() {
       // Recargar config para actualizar los indicadores "(guardado)"
       const refreshed = await api.getNotificationConfig()
       setConfig(refreshed)
-    } catch (e: any) {
-      showToast(e.message, 'error')
+    } catch (e) {
+      showToast(mensajeError(e), 'error')
     } finally {
       setSaving(false)
     }
@@ -135,8 +136,8 @@ export default function Notifications() {
       const r = await api.testEmail({ email_recipients: config.email_recipients })
       showToast(r.message, r.ok ? 'success' : 'error')
       cargarEstados()
-    } catch (e: any) {
-      showToast(e.message, 'error')
+    } catch (e) {
+      showToast(mensajeError(e), 'error')
     } finally {
       setTestingEmail(false)
     }
@@ -147,8 +148,8 @@ export default function Notifications() {
     try {
       const r = await api.sendDailyReportNow()
       showToast(r.message, r.ok ? 'success' : 'error')
-    } catch (e: any) {
-      showToast(e.message, 'error')
+    } catch (e) {
+      showToast(mensajeError(e), 'error')
     } finally {
       setEnviandoReporte(false)
     }
@@ -167,8 +168,8 @@ export default function Notifications() {
       })
       showToast(r.message, r.ok ? 'success' : 'error')
       cargarEstados()
-    } catch (e: any) {
-      showToast(e.message, 'error')
+    } catch (e) {
+      showToast(mensajeError(e), 'error')
     } finally {
       setTestingTelegram(false)
     }
@@ -195,8 +196,8 @@ export default function Notifications() {
       })
       showToast(r.message, r.ok ? 'success' : 'error')
       cargarEstados()
-    } catch (e: any) {
-      showToast(e.message, 'error')
+    } catch (e) {
+      showToast(mensajeError(e), 'error')
     } finally {
       setTestingXmpp(false)
     }

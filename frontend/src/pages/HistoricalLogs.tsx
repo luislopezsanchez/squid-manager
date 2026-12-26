@@ -1,7 +1,7 @@
 import { traducir } from '../i18n'
 import { useState, useEffect, useCallback, type MouseEvent } from 'react'
 import { IconChevronLeft, IconChevronRight, IconDownload, IconArchive, IconTrash, IconSpinner } from '../components/Icons'
-import { api, getToken, canWrite } from '../api/client'
+import { api, canWrite } from '../api/client'
 import { useToast } from '../components/Toast'
 import { LoadingState, ErrorState } from '../components/AsyncState'
 import { confirmar } from '../components/ConfirmDialog'

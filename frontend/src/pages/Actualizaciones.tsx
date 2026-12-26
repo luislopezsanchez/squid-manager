@@ -4,6 +4,7 @@ import { api, isSuperadmin } from '../api/client'
 import { useToast } from '../components/Toast'
 import { IconBell, IconSpinner } from '../components/Icons'
 import { LoadingState, ErrorState } from '../components/AsyncState'
+import { mensajeError } from '../utils/errores'
 
 // La página vive incluso para quien no es superadmin (puede consultar el
 // estado, igual que cualquier otra pantalla de solo lectura), pero las
@@ -129,8 +130,8 @@ export default function Actualizaciones() {
           : traducir("Ya tenés la última versión"),
         'success',
       )
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setComprobando(false)
     }
@@ -166,8 +167,8 @@ export default function Actualizaciones() {
           : traducir("Actualización programada"),
         'success',
       )
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     } finally {
       setAprobando(false)
     }
@@ -178,8 +179,8 @@ export default function Actualizaciones() {
       const r = await api.cancelUpdate()
       setEstado((prev: any) => ({ ...prev, ...r }))
       showToast(traducir("Actualización programada cancelada"), 'success')
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     }
   }
 
@@ -187,8 +188,8 @@ export default function Actualizaciones() {
     try {
       await api.updateCheckConfig(activar)
       setEstado((prev: any) => ({ ...prev, check_enabled: activar }))
-    } catch (e: any) {
-      showToast(`Error: ${e.message}`, 'error')
+    } catch (e) {
+      showToast(`Error: ${mensajeError(e)}`, 'error')
     }
   }
 
