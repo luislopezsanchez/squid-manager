@@ -25,12 +25,14 @@ Apagado por defecto para toda categoría existente: `sync_url` nace en NULL
 lo conecte a propósito -mismo criterio que LDAP/Kerberos/el asistente de IA.
 """
 
+import contextlib
 import logging
 import threading
 import time
 
 import httpx
 
+from app.config import settings
 from app.database import SessionLocal
 from app.utils import utcnow
 
@@ -91,6 +93,16 @@ def _descripcion_preset(etiqueta: str) -> str:
     return f"{etiqueta} — HaGeZi dns-blocklists ({HAGEZI_LICENCIA}), se actualiza sola una vez al día."
 
 
+@contextlib.contextmanager
+def _abrir(destino: httpx.URL, ip: str):
+    """GET a la IP ya comprobada, con el Host y el SNI del nombre original: el certificado se sigue verificando
+    contra el nombre, no contra la IP."""
+    with httpx.Client(timeout=SYNC_TIMEOUT_SEGUNDOS, follow_redirects=False) as cliente:
+        with cliente.stream("GET", destino.copy_with(host=ip), headers={"Host": destino.netloc.decode("ascii")},
+                            extensions={"sni_hostname": destino.host}) as r:
+            yield r
+
+
 def _fetch_domain_list(url: str) -> list[str]:
     """Descarga una URL y devuelve solo las líneas que parecen un dominio
     válido. Reutiliza validar_lista_dominios, que ya ignora líneas vacías y
@@ -103,13 +115,16 @@ def _fetch_domain_list(url: str) -> list[str]:
     from app.utils import destinos
 
     # Las redirecciones se siguen a mano para comprobar cada salto (auditoría 2026-12-24, INJ-3): antes una lista
-    # pública podía redirigir a una dirección interna.
+    # pública podía redirigir a una dirección interna. Cada salto tiene que ser https y a una dirección pública, y se
+    # conecta a la IP ya comprobada (revisión externa 2026-12-25, SSRF).
     for _ in range(6):
-        if destinos.denegado(destinos.host_de(url)):
-            raise ValueError("la URL apunta a una red no permitida (SALIENTES_DENEGADAS)")
-        with httpx.stream("GET", url, timeout=SYNC_TIMEOUT_SEGUNDOS, follow_redirects=False) as r:
+        destino = httpx.URL(url)
+        if destino.scheme != "https":
+            raise ValueError("la URL de sincronización tiene que ser https (también en las redirecciones)")
+        ip = destinos.resolver_publica(destino.host, settings.CATEGORIAS_PERMITIR_PRIVADAS)
+        with _abrir(destino, ip) as r:
             if r.is_redirect:
-                url = str(r.url.join(r.headers.get("location", "")))
+                url = str(destino.join(r.headers.get("location", "")))
                 continue
             r.raise_for_status()
             for chunk in r.iter_bytes():

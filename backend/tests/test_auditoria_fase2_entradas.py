@@ -118,14 +118,18 @@ def test_las_listas_de_categorias_no_siguen_redirecciones_a_redes_denegadas(monk
         def __exit__(self, *a):
             return False
 
+    import contextlib
+    import socket
+
     pedidas = []
 
-    def falso_stream(metodo, url, **kw):
-        pedidas.append(url)
-        assert kw.get("follow_redirects") is False
-        return _Resp(url, 302, location="http://169.254.169.254/latest")
+    @contextlib.contextmanager
+    def falso_abrir(destino, ip):
+        pedidas.append(str(destino))
+        yield _Resp(str(destino), 302, location="https://169.254.169.254/latest")
 
-    monkeypatch.setattr(httpx, "stream", falso_stream)
+    monkeypatch.setattr(cs, "_abrir", falso_abrir)
+    monkeypatch.setattr(socket, "getaddrinfo", lambda h, p: [(2, 1, 6, "", ("93.184.216.34", p))])
     with pytest.raises(ValueError, match="red no permitida"):
         cs._fetch_domain_list("https://listas.ejemplo/lista.txt")
     assert pedidas == ["https://listas.ejemplo/lista.txt"]
