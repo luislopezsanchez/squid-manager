@@ -71,8 +71,10 @@ def update_config(
     destinos.comprobar(data.smtp_host or "", "servidor SMTP")
     config = _get_or_create_config(db)
     password_cambio = bool(data.smtp_password)
-    if falta_reescribir(bool(config.smtp_password), password_cambio, (config.smtp_host, config.smtp_port, config.smtp_user),
-                        (data.smtp_host, data.smtp_port, data.smtp_user)):
+    # Bajar el cifrado cuenta como otro destino: la contraseña guardada no viaja en claro sin escribirla otra vez.
+    debilita = _debilita(config.smtp_encryption, data.smtp_encryption)
+    if falta_reescribir(bool(config.smtp_password), password_cambio, (config.smtp_host, config.smtp_port, config.smtp_user, False),
+                        (data.smtp_host, data.smtp_port, data.smtp_user, debilita)):
         raise HTTPException(400, detail=MENSAJE.format(que="la contraseña SMTP"))
 
     config.smtp_host = data.smtp_host
@@ -93,6 +95,12 @@ def update_config(
     ))
     db.commit()
     return {"status": "ok", "message": "Configuración SMTP guardada"}
+
+
+def _debilita(antes: str | None, despues: str | None) -> bool:
+    """True si el cifrado nuevo es más débil que el guardado (revisión externa 2026-12-25): con «none» la contraseña
+    viajaría en claro."""
+    return (antes or "starttls") != "none" and (despues or "starttls") == "none"
 
 
 @router.post("/test")
@@ -117,9 +125,10 @@ def test_smtp_endpoint(
         # La contraseña guardada solo se reutiliza contra el MISMO servidor, puerto y usuario: si no,
         # el «probar» la enviaría a un servidor elegido por quien lo pide.
         mismo = bool(guardado) and (data.smtp_host or "") == (guardado.smtp_host or "") \
-            and (data.smtp_user or "") == (guardado.smtp_user or "") and data.smtp_port == guardado.smtp_port
+            and (data.smtp_user or "") == (guardado.smtp_user or "") and data.smtp_port == guardado.smtp_port \
+            and not _debilita(guardado.smtp_encryption, data.smtp_encryption)
         if guardado and guardado.smtp_password and not mismo:
-            raise HTTPException(400, detail="Para probar otro servidor, puerto o usuario escribe también su contraseña.")
+            raise HTTPException(400, detail="Para probar otro servidor, puerto, usuario o sin cifrado, escribe también su contraseña.")
         password = guardado.smtp_password if guardado else None
 
     class _TmpConfig:
