@@ -149,3 +149,28 @@ def test_una_instalacion_por_delante_del_origin_no_ofrece_volver_atras(tmp_path,
     assert check["update_available"] is False
     monkeypatch.setattr(us, "_disparar_verificacion_inmediata", lambda: None)
     assert us.aprobar_actualizacion("admin", None)["request"]["commit"] is None
+
+
+@pytest.mark.parametrize("script,var", [("autoupdate-check.sh", "INSTALL_DIR"), ("docker-autoupdate-check.sh", "PROJECT_DIR")])
+def test_tras_aplicar_no_se_ofrece_un_remoto_que_ya_esta_instalado(tmp_path, script, var):
+    """Tras una actualizacion, el script recalcula update_available: un remote_sha guardado que ya esta en la
+    historia instalada no es una actualizacion (si no, al aprobar se volvia a ese commit anterior)."""
+    import json
+    import re
+    import subprocess
+    from pathlib import Path
+    git, local = _repo(tmp_path)
+    viejo = subprocess.run(["git", "rev-parse", "HEAD"], cwd=local, capture_output=True, text=True).stdout.strip()
+    git("commit", "-q", "--allow-empty", "-m", "2", cwd=local)
+    nuevo = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=local, capture_output=True, text=True).stdout.strip()
+    estado = tmp_path / "estado.json"
+    estado.write_text(json.dumps({"check": {"remote_commit": viejo[:7], "remote_sha": viejo, "update_available": True,
+                                            "commits": [{"sha": viejo[:7]}]}}))
+    texto = (Path(__file__).resolve().parents[2] / script).read_text(encoding="utf-8")
+    funcion = re.search(r"^actualizar_check_tras_aplicar\(\) \{.*?^\}$", texto, re.S | re.M).group(0)
+    r = subprocess.run(["bash", "-c", funcion + f'\nactualizar_check_tras_aplicar {nuevo}'],
+                       env={"PY": "python3", "ESTADO": str(estado), var: str(local), "PATH": "/usr/bin:/bin"},
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    check = json.loads(estado.read_text())["check"]
+    assert check["update_available"] is False and check["commits"] == []

@@ -158,7 +158,13 @@ check = datos.setdefault('check', {})
 nuevo_local = '$1'
 check['local_commit'] = nuevo_local
 remoto = check.get('remote_commit')
-check['update_available'] = bool(remoto and nuevo_local and remoto != nuevo_local)
+# Si el remoto guardado ya esta en la historia instalada (lo instalado esta igual o por delante), no hay nada que
+# ofrecer: sin esto se ofrecia -y al aprobar se fijaba (SUP-1)- un commit ANTERIOR al recien instalado.
+import subprocess
+sha = check.get('remote_sha') or ''
+ya = bool(sha) and subprocess.run(['git', '-C', '$PROJECT_DIR', 'merge-base', '--is-ancestor', sha, 'HEAD'],
+                                  capture_output=True).returncode == 0
+check['update_available'] = bool(remoto and nuevo_local and remoto != nuevo_local and not ya)
 if not check['update_available']:
     check['commits'] = []
 tmp = '$ESTADO.tmp'
