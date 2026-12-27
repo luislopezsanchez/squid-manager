@@ -158,6 +158,29 @@ def _commit_actual() -> str:
         return ""
 
 
+def _git(*args: str, timeout: int = 5) -> subprocess.CompletedProcess | None:
+    try:
+        return subprocess.run(["git", *args], cwd=_raiz_proyecto(), capture_output=True, text=True, timeout=timeout,
+                              env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except Exception:
+        return None
+
+
+def _remoto_git(rama: str) -> str:
+    """Punta de la rama en el `origin` de ESTE checkout: lo que la actualizacion va a aplicar de verdad (puede no
+    ser GitHub: un fork, un espejo interno, el origen local del E2E). Vacio si git no puede (sin git, sin red)."""
+    r = _git("ls-remote", "origin", f"refs/heads/{rama}", timeout=20)
+    sha = r.stdout.split()[0] if r and r.returncode == 0 and r.stdout.strip() else ""
+    return sha if len(sha) == 40 and all(c in "0123456789abcdef" for c in sha) else ""
+
+
+def _ya_instalado(remoto: str) -> bool:
+    """El commit remoto ya esta en la historia local (igual o por detras de lo instalado): no hay nada que aplicar,
+    y aprobarlo seria volver atras."""
+    r = _git("merge-base", "--is-ancestor", remoto, "HEAD")
+    return bool(r) and r.returncode == 0
+
+
 def _estado_por_defecto() -> dict:
     return {
         "check": {
@@ -328,13 +351,18 @@ def comprobar_actualizacion() -> dict:
     rama = _rama_actual()
 
     try:
+        # El commit a ofrecer sale del origin del propio checkout (ver _remoto_git); GitHub queda como respaldo y
+        # para la lista de cambios. Antes salia siempre de GitHub, y una instalacion por delante de GitHub (un
+        # fork, commits locales) ofrecia -y con SUP-1 fijaba- un commit ANTERIOR al instalado.
+        remoto = _remoto_git(rama)
         with httpx.Client(timeout=15, headers={"Accept": "application/vnd.github+json"}) as cliente:
-            r = cliente.get(f"{GITHUB_API}/repos/{REPO}/commits/{rama}")
-            r.raise_for_status()
-            remoto = r.json()["sha"]
+            if not remoto:
+                r = cliente.get(f"{GITHUB_API}/repos/{REPO}/commits/{rama}")
+                r.raise_for_status()
+                remoto = r.json()["sha"]
 
             commits = []
-            if local and remoto and local != remoto:
+            if local and remoto and local != remoto and not _ya_instalado(remoto):
                 cmp = cliente.get(f"{GITHUB_API}/repos/{REPO}/compare/{local}...{remoto}")
                 if cmp.status_code == 200:
                     for c in cmp.json().get("commits", [])[-30:]:
@@ -347,7 +375,7 @@ def comprobar_actualizacion() -> dict:
             "local_commit": local[:7] if local else None,
             "remote_commit": remoto[:7] if remoto else None,
             "remote_sha": remoto,  # SHA completo: la aprobacion lo fija (auditoria 2026-12-24, SUP-1)
-            "update_available": bool(local and remoto and local != remoto),
+            "update_available": bool(local and remoto and local != remoto and not _ya_instalado(remoto)),
             "commits": commits,
             "last_check_error": None,
         }
