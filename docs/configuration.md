@@ -181,7 +181,7 @@ Ejemplo: Clase 2 con 64 KB/s global y 32 KB/s por usuario → Squid recibe `6553
 
 | Campo | Descripción | Ejemplo |
 |-------|-------------|---------|
-| `server_url` | URL del servidor LDAP | `ldap://192.168.1.100:389` |
+| `server_url` | URL del servidor LDAP. Usa `ldaps://` (636): con `ldap://` las contraseñas viajan sin cifrar | `ldaps://dc.empresa.local:636` |
 | `bind_dn` | DN del usuario de bind | `cn=admin,dc=empresa,dc=com` |
 | `bind_password` | Contraseña del bind | `••••••••` |
 | `search_base` | Base de búsqueda de usuarios | `ou=users,dc=empresa,dc=com` |

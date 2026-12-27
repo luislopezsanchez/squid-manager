@@ -914,7 +914,7 @@
   "LDAP / Active Directory": "LDAP / Active Directory",
   "Active Directory": "Active Directory",
   "OpenLDAP (posixAccount)": "OpenLDAP (posixAccount)",
-  "ldap://servidor.domain.com:389": "ldap://server.domain.com:389",
+  "ldaps://servidor.domain.com:636": "ldaps://server.domain.com:636",
   "Bind DN": "Bind DN",
   "Search Base": "Search Base",
   "admin1@empresa.com, admin2@empresa.com": "admin1@company.com, admin2@company.com",
