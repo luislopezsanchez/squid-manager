@@ -52,3 +52,21 @@ def test_el_instalador_no_recomienda_curl_pipe_bash_y_la_release_publica_sumas()
         assert not re.search(r"curl[^\n`]*\|\s*(sudo\s+)?bash", (RAIZ / f).read_text(encoding="utf-8")), f
     flujo = (RAIZ / ".github/workflows/publicar-imagenes.yml").read_text(encoding="utf-8")
     assert "sha256sum install-imagenes.sh" in flujo and "gh release upload" in flujo
+
+
+@pytest.mark.skipif(subprocess.run(["unshare", "-r", "true"], capture_output=True).returncode != 0
+                    if subprocess.run(["which", "unshare"], capture_output=True).returncode == 0 else True,
+                    reason="sin unshare -r para simular root")
+def test_reset_admin_nativo_pasa_el_env_a_python_sin_variables_peligrosas(tmp_path):
+    """Regresión de DEP-2: la lista blanca del .env dejaba al backend sin DATABASE_URL en modo nativo."""
+    import shutil
+    shutil.copy(RAIZ / "reset-admin-password.sh", tmp_path)
+    (tmp_path / ".env").write_text('DEPLOY_MODE=native\nDATABASE_URL="postgresql+psycopg://u:p@h/db"\n'
+                                   "LD_PRELOAD=/tmp/x.so\nPYTHONPATH=/tmp/x\nBASH_ENV=/tmp/x.sh\n")
+    py = tmp_path / "backend" / ".venv" / "bin" / "python3"
+    py.parent.mkdir(parents=True)
+    py.write_text('#!/bin/sh\nenv | grep -E "^(DATABASE_URL|LD_PRELOAD|PYTHONPATH|BASH_ENV)=" | sort\n')
+    py.chmod(0o755)
+    r = subprocess.run(["unshare", "-r", "bash", str(tmp_path / "reset-admin-password.sh"), "admin", "x"],
+                       capture_output=True, text=True, cwd=tmp_path)
+    assert r.stdout.splitlines() == ["DATABASE_URL=postgresql+psycopg://u:p@h/db"], r.stdout + r.stderr

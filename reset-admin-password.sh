@@ -52,7 +52,18 @@ if [ "$DEPLOY_MODE" = "native" ]; then
     fi
     PY="$PROJECT_DIR/backend/.venv/bin/python3"
     [ -x "$PY" ] || PY="python3"
-    (cd "$PROJECT_DIR/backend" && "$PY" -m scripts.reset_admin_password "$@")
+    # El backend necesita DATABASE_URL, SECRET_KEY, DATA_KEY...: se le pasan SOLO al proceso de Python (nunca al
+    # shell) y sin las variables que cambian que se ejecuta o se carga (PATH, LD_*, PYTHON*, BASH_ENV...). La lista
+    # blanca de cargar_env_seguro no alcanzaba: sin DATABASE_URL este modo fallaba siempre.
+    VARS_APP=()
+    while IFS= read -r linea || [ -n "$linea" ]; do
+        [[ "$linea" =~ ^[[:space:]]*(export[[:space:]]+)?([A-Z][A-Z0-9_]*)=(.*)$ ]] || continue
+        clave="${BASH_REMATCH[2]}"; valor="${BASH_REMATCH[3]}"
+        [[ "$clave" =~ ^(PATH|LD_.*|PYTHON.*|BASH_ENV|ENV|IFS|HOME|SHELL|SHELLOPTS|PS4|SSL_CERT_.*|REQUESTS_CA_BUNDLE)$ ]] && continue
+        if [[ "$valor" =~ ^\"(.*)\"[[:space:]]*$ ]] || [[ "$valor" =~ ^\'(.*)\'[[:space:]]*$ ]]; then valor="${BASH_REMATCH[1]}"; fi
+        VARS_APP+=("$clave=$valor")
+    done < "$PROJECT_DIR/.env"
+    (cd "$PROJECT_DIR/backend" && env "${VARS_APP[@]}" "$PY" -m scripts.reset_admin_password "$@")
 else
     # docker exec hereda las variables de entorno del contenedor -no hace
     # falta repetir el `source .env` de arriba, ver purge_audit_log.py-.
