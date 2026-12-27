@@ -25,6 +25,8 @@ on:
       - "upgrade-nativo.sh"
       - "install.sh"
       - "install-nativo.sh"
+      - "backend/requirements.txt"   # una dependencia sin rueda rompe la instalacion (Python 3.14, 2026-12-27)
+      - "backend/requirements.lock"
       - "backend/app/services/update_service.py"
       - "backend/app/routes/update.py"
       - "tests/e2e/**"
@@ -40,6 +42,8 @@ on:
       - "upgrade-nativo.sh"
       - "install.sh"
       - "install-nativo.sh"
+      - "backend/requirements.txt"   # una dependencia sin rueda rompe la instalacion (Python 3.14, 2026-12-27)
+      - "backend/requirements.lock"
       - "backend/app/services/update_service.py"
       - "backend/app/routes/update.py"
       - "tests/e2e/**"

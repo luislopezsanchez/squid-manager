@@ -72,6 +72,8 @@ def test_install_imagenes_crea_env_y_arranca(tmp_path):
     fuente.mkdir()
     (fuente / "docker-compose.images.yml").write_text(_leer("docker-compose.images.yml"))
     (fuente / ".env.example").write_text(_leer(".env.example"))
+    (fuente / "docker").mkdir()
+    (fuente / "docker" / "socket-proxy.cfg.template").write_text(_leer("docker/socket-proxy.cfg.template"))
     destino = tmp_path / "instalacion"
     script = tmp_path / "install-imagenes.sh"
     script.write_text(texto)
