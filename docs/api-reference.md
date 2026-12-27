@@ -844,7 +844,7 @@ Authorization: Bearer <token>
 Content-Type: application/json
 
 {
-  "server_url": "ldap://192.168.1.100:389",
+  "server_url": "ldaps://dc.empresa.local:636",
   "bind_dn": "cn=admin,dc=empresa,dc=com",
   "bind_password": "mi_password",
   "search_base": "ou=users,dc=empresa,dc=com",
@@ -865,7 +865,7 @@ Authorization: Bearer <token>
 Content-Type: application/json
 
 {
-  "server_url": "ldap://192.168.1.100:389",
+  "server_url": "ldaps://dc.empresa.local:636",
   "bind_dn": "cn=admin,dc=empresa,dc=com",
   "bind_password": "mi_password",
   "search_base": "ou=users,dc=empresa,dc=com",

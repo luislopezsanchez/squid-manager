@@ -248,9 +248,9 @@ async def upload_keytab(
     la cuenta de equipo en el AD (msktutil o equivalente) es una operación que
     hace el propio cliente, fuera de este panel.
     """
-    data = await file.read()
+    data = await file.read(MAX_KEYTAB_BYTES + 1)  # nunca más del límite en memoria
     if len(data) > MAX_KEYTAB_BYTES:
-        raise HTTPException(400, detail=f"El archivo supera el máximo de {MAX_KEYTAB_BYTES // 1024} KB.")
+        raise HTTPException(413, detail=f"El archivo supera el máximo de {MAX_KEYTAB_BYTES // 1024} KB.")
 
     valido, mensaje = validar_keytab(data)
     if not valido:

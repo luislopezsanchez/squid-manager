@@ -52,9 +52,7 @@ def test_crypt_md5_y_sha512():
 
 
 def test_crypt_des_de_13_caracteres():
-    import crypt
-    almacenado = crypt.crypt("clave", "ab")
-    assert len(almacenado) == 13
+    almacenado = "abGZChFcqf6so"  # crypt("clave", "ab"); fijo porque el módulo crypt ya no existe en Python 3.13+
     assert h.verify_password_hash("clave", almacenado) is True
     assert h.verify_password_hash("clavf", almacenado) is False
 
@@ -71,3 +69,12 @@ def test_formatos_desconocidos_o_vacios_no_autentican():
     assert h.verify_password_hash("x", "") is False
     assert h.verify_password_hash("x", "texto-plano") is False
     assert h.verify_password_hash("x", "!") is False
+
+
+def test_sin_modulo_crypt_usa_la_libcrypt_del_sistema(monkeypatch):
+    """Python 3.13+ no tiene el módulo crypt: el helper tiene que seguir validando $6$ y DES."""
+    import sys
+    monkeypatch.setitem(sys.modules, "crypt", None)  # import crypt -> ImportError, como en 3.13+
+    assert h._crypt("clave", "ab") == "abGZChFcqf6so"
+    assert h.verify_password_hash("clave", "abGZChFcqf6so") is True
+    assert h.verify_password_hash("clavf", "abGZChFcqf6so") is False

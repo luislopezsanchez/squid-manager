@@ -237,7 +237,7 @@ The two full step-by-step guides are
 
 > **Fastest way to try it:** pre-built images, a few minutes instead of 15-30 —
 > [docs/docker-imagenes.md](docs/docker-imagenes.md) (Spanish):
-> `curl -fsSL https://raw.githubusercontent.com/luislopezsanchez/squid-manager/main/install-imagenes.sh -o install-imagenes.sh && sudo bash install-imagenes.sh`
+> download `install-imagenes.sh` from a release tag, check it against the release's `SHA256SUMS` and run it (exact commands in that page).
 
 There are two paths. They do the same thing; the difference is who fills in the
 configuration.

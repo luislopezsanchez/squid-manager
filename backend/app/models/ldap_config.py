@@ -10,7 +10,7 @@ class LdapConfig(Base):
     __tablename__ = "ldap_config"
 
     id = Column(Integer, primary_key=True, default=1)
-    server_url = Column(String(255), nullable=False)  # ldap://host:389
+    server_url = Column(String(255), nullable=False)  # ldaps://host:636 (ldap:// viaja sin cifrar)
     bind_dn = Column(String(255), nullable=False)     # cn=admin,dc=...
     # Cifrada en reposo con DATA_KEY (ver crypto_service.py) -antes en texto
     # plano, quien obtuviera un volcado de la base se la llevaba sin romper

@@ -139,11 +139,26 @@ def verify_password_hash(password, stored):
         return hmac.compare_digest(calculado, stored)
     if stored.startswith(("$1$", "$5$", "$6$")) or (len(stored) == 13 and stored[0] not in "$"):
         try:
-            import crypt
-            return hmac.compare_digest(crypt.crypt(password, stored) or "", stored)
+            return hmac.compare_digest(_crypt(password, stored) or "", stored)
         except Exception:
             return False
     return False
+
+
+def _crypt(password, salt):
+    """crypt(3). El módulo crypt desapareció en Python 3.13: en una instalación nativa con 3.13+ se llama a la
+    libcrypt del sistema (libxcrypt, la misma que usa el módulo) por ctypes."""
+    try:
+        import crypt
+        return crypt.crypt(password, salt)
+    except ImportError:
+        import ctypes
+        import ctypes.util
+        lib = ctypes.CDLL(ctypes.util.find_library("crypt") or "libcrypt.so.1")
+        lib.crypt.restype = ctypes.c_char_p
+        lib.crypt.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+        r = lib.crypt(password.encode("utf-8"), salt.encode("utf-8"))
+        return r.decode("utf-8") if r else None
 
 
 def check_local(username, password):

@@ -175,7 +175,7 @@ export default function LdapConfig() {
           <div>
             <label htmlFor="ldap-server-url" className="field-label block mb-1.5">{traducir("URL del servidor")}</label>
             <input id="ldap-server-url" type="text" value={config.server_url} onChange={e => setConfig({ ...config, server_url: e.target.value })}
-              placeholder={traducir("ldap://servidor.domain.com:389")} className="input font-mono text-sm" />
+              placeholder={traducir("ldaps://servidor.domain.com:636")} className="input font-mono text-sm" />
           </div>
           <div>
             <label htmlFor="ldap-bind-dn" className="field-label block mb-1.5">{traducir("Bind DN")}</label>

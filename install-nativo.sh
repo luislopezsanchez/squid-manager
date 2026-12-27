@@ -993,8 +993,12 @@ fi
 TLS_DIR=/etc/squidmanager/tls
 install -d -m 700 "$TLS_DIR"
 if [ ! -s "$TLS_DIR/panel.crt" ] || [ ! -s "$TLS_DIR/panel.key" ]; then
-    openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=$(hostname -f 2>/dev/null || hostname)" \
-        -addext "subjectAltName=DNS:$(hostname -f 2>/dev/null || hostname),DNS:localhost,IP:127.0.0.1" \
+    _FQDN="$(hostname -f 2>/dev/null || hostname)"
+    # El CN admite como mucho 64 caracteres y openssl falla con un FQDN mas largo (pasaba en los runners de GitHub):
+    # el CN lleva el nombre corto y el FQDN completo va en el SAN, que es lo que comprueban los navegadores.
+    _CN="${_FQDN%%.*}"; _CN="${_CN:0:64}"
+    openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=${_CN:-localhost}" \
+        -addext "subjectAltName=DNS:${_FQDN},DNS:localhost,IP:127.0.0.1" \
         -keyout "$TLS_DIR/panel.key" -out "$TLS_DIR/panel.crt" 2>/dev/null \
         || fail "No se pudo crear el certificado del panel en $TLS_DIR"
     chmod 600 "$TLS_DIR/panel.key"

@@ -21,6 +21,7 @@ def test_comprobar_actualizacion_no_revienta_en_modo_docker(monkeypatch):
     monkeypatch.setattr(us.settings, "DEPLOY_MODE", "docker")
     monkeypatch.setattr(us, "_rama_actual", lambda: "main")
     monkeypatch.setattr(us, "_commit_actual", lambda: "")
+    monkeypatch.setattr(us, "_remoto_git", lambda rama: "")  # sin origin legible: se pregunta a GitHub
 
     class _RespuestaFalsa:
         def raise_for_status(self):
@@ -97,3 +98,79 @@ def test_las_actualizaciones_siguen_la_rama_activa_y_no_main_a_ciegas():
         p = raiz / f
         if p.exists():
             assert 'branch --show-current' in p.read_text(), f
+
+
+def _repo(tmp_path):
+    """Un origen y un checkout reales de git, como una instalacion nativa."""
+    import subprocess
+    def git(*a, cwd):
+        subprocess.run(["git", "-c", "user.email=e@e", "-c", "user.name=e", *a], cwd=cwd, check=True, capture_output=True)
+    origen, local = tmp_path / "origen.git", tmp_path / "local"
+    git("init", "-q", "--bare", "-b", "main", str(origen), cwd=tmp_path)
+    git("clone", "-q", str(origen), str(local), cwd=tmp_path)
+    git("commit", "-q", "--allow-empty", "-m", "1", cwd=local)
+    git("push", "-q", "origin", "HEAD:main", cwd=local)
+    return git, local
+
+
+def _sin_github(monkeypatch):
+    class _Cliente:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def get(self, url, **k):
+            assert "/compare/" in url, "el commit a ofrecer no se pide a GitHub: el origin del checkout responde"
+            return type("R", (), {"status_code": 404})()  # la lista de cambios es opcional
+    monkeypatch.setattr(us.httpx, "Client", lambda **k: _Cliente())
+
+
+def test_ofrece_la_punta_del_origin_del_checkout(tmp_path, monkeypatch):
+    git, local = _repo(tmp_path)
+    monkeypatch.setattr(us, "_raiz_proyecto", lambda: local)
+    otro = tmp_path / "otro"
+    git("clone", "-q", str(tmp_path / "origen.git"), str(otro), cwd=tmp_path)
+    git("commit", "-q", "--allow-empty", "-m", "2", cwd=otro)
+    git("push", "-q", "origin", "HEAD:main", cwd=otro)
+    nuevo = __import__("subprocess").run(["git", "rev-parse", "HEAD"], cwd=otro, capture_output=True, text=True).stdout.strip()
+    _sin_github(monkeypatch)
+    check = us.comprobar_actualizacion()["check"]
+    assert check["update_available"] is True and check["remote_sha"] == nuevo
+
+
+def test_una_instalacion_por_delante_del_origin_no_ofrece_volver_atras(tmp_path, monkeypatch):
+    git, local = _repo(tmp_path)
+    git("commit", "-q", "--allow-empty", "-m", "local, sin publicar", cwd=local)
+    monkeypatch.setattr(us, "_raiz_proyecto", lambda: local)
+    _sin_github(monkeypatch)
+    check = us.comprobar_actualizacion()["check"]
+    assert check["update_available"] is False
+    monkeypatch.setattr(us, "_disparar_verificacion_inmediata", lambda: None)
+    assert us.aprobar_actualizacion("admin", None)["request"]["commit"] is None
+
+
+@pytest.mark.parametrize("script,var", [("autoupdate-check.sh", "INSTALL_DIR"), ("docker-autoupdate-check.sh", "PROJECT_DIR")])
+def test_tras_aplicar_no_se_ofrece_un_remoto_que_ya_esta_instalado(tmp_path, script, var):
+    """Tras una actualizacion, el script recalcula update_available: un remote_sha guardado que ya esta en la
+    historia instalada no es una actualizacion (si no, al aprobar se volvia a ese commit anterior)."""
+    import json
+    import re
+    import subprocess
+    from pathlib import Path
+    git, local = _repo(tmp_path)
+    viejo = subprocess.run(["git", "rev-parse", "HEAD"], cwd=local, capture_output=True, text=True).stdout.strip()
+    git("commit", "-q", "--allow-empty", "-m", "2", cwd=local)
+    nuevo = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=local, capture_output=True, text=True).stdout.strip()
+    estado = tmp_path / "estado.json"
+    estado.write_text(json.dumps({"check": {"remote_commit": viejo[:7], "remote_sha": viejo, "update_available": True,
+                                            "commits": [{"sha": viejo[:7]}]}}))
+    texto = (Path(__file__).resolve().parents[2] / script).read_text(encoding="utf-8")
+    funcion = re.search(r"^actualizar_check_tras_aplicar\(\) \{.*?^\}$", texto, re.S | re.M).group(0)
+    r = subprocess.run(["bash", "-c", funcion + f'\nactualizar_check_tras_aplicar {nuevo}'],
+                       env={"PY": "python3", "ESTADO": str(estado), var: str(local), "PATH": "/usr/bin:/bin"},
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    check = json.loads(estado.read_text())["check"]
+    assert check["update_available"] is False and check["commits"] == []
