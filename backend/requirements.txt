@@ -12,8 +12,8 @@ uvicorn[standard]==0.30.6
 sqlalchemy==2.0.35
 alembic==1.13.3
 psycopg[binary]==3.2.13
-pydantic==2.9.2
-pydantic-settings==2.5.2
+pydantic==2.14.4
+pydantic-settings==2.16.4
 # PyJWT, no python-jose: python-jose exige "pyasn1<0.5.0,>=0.4.1" segun su
 # propio metadata en PyPI, lo que dejaba 16 avisos de seguridad sin poder
 # cerrarse (pyasn1/ecdsa, ver la nota junto a pyasn1 mas abajo -auditoria
