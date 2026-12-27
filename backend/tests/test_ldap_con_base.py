@@ -64,7 +64,7 @@ def ctx(monkeypatch):
     _Servidor.falla_bind = _Servidor.falla_busqueda = False
     _Servidor.bind_usuario_ok = True
     _Servidor.ligados = []
-    monkeypatch.setattr(ldap3, "Server", lambda url, connect_timeout=None: N(url=url))
+    monkeypatch.setattr(ldap3, "Server", lambda url, connect_timeout=None, tls=None: N(url=url, tls=tls))
     monkeypatch.setattr(ldap3, "Connection", _Conn)
     monkeypatch.setattr(L, "write_ldap_aux_files", lambda cfg, permitidos: ev["archivos"].append(list(permitidos)))
     monkeypatch.setattr(L, "reload_squid", lambda: ev.__setitem__("recargas", ev["recargas"] + 1) or (True, "ok"))

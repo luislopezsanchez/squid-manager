@@ -212,6 +212,30 @@ export default function LdapConfig() {
               placeholder="(objectClass=person)" className="input font-mono text-sm" />
             <p className="text-xs text-ink-3 mt-1">{traducir("Busca a TODOS los usuarios al pulsar \"Sincronizar con AD\". Antes estaba fijo a Active Directory: contra otro directorio no encontraba a nadie, sin avisar.")}</p>
           </div>
+          <div className="md:col-span-2">
+            <label className="flex items-center gap-2 text-sm text-ink">
+              <input type="checkbox" checked={config.verify_cert ?? true}
+                onChange={e => setConfig({ ...config, verify_cert: e.target.checked })} />
+              {traducir("Verificar el certificado del servidor (ldaps://)")}
+            </label>
+            <p className="field-help mt-1">
+              {traducir("Sin verificar, alguien en la red puede hacerse pasar por el servidor y quedarse con la contraseña de enlace y las de los usuarios. Desactívalo solo en un laboratorio.")}
+            </p>
+            {String(config.server_url || '').toLowerCase().startsWith('ldap://') && (
+              <p className="text-xs text-warn mt-1">
+                {traducir("Con ldap:// las contraseñas viajan sin cifrar. Usa ldaps:// (puerto 636).")}
+              </p>
+            )}
+          </div>
+          <div className="md:col-span-2">
+            <label htmlFor="ldap-ca-cert" className="field-label block mb-1.5">{traducir("CA del servidor (opcional, PEM)")}</label>
+            <textarea id="ldap-ca-cert" rows={4} value={config.ca_cert || ''}
+              onChange={e => setConfig({ ...config, ca_cert: e.target.value })}
+              placeholder="-----BEGIN CERTIFICATE-----" className="input font-mono text-xs" />
+            <p className="field-help mt-1">
+              {traducir("Si el certificado del controlador de dominio lo firma la CA interna de la empresa, pega aquí esa CA. Vacío: se usan las CA públicas del sistema.")}
+            </p>
+          </div>
         </div>
         <button
           onClick={handleSave}

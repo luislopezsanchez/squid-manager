@@ -24,6 +24,7 @@ Usa la misma configuración de conexión que el helper de autenticación
 para no arriesgarse a que las dos queden desincronizadas.
 """
 
+import os
 import sys
 import syslog
 from urllib.parse import unquote
@@ -78,10 +79,22 @@ def load_ldap_config():
     return config
 
 
+def _tls_ldap(config):
+    """Verificación del certificado en ldaps:// y StartTLS (revisión externa 2026-12-25). Misma lógica que
+    squid/auth_helper.py; la comprueba tests/test_revision_externa_tls.py."""
+    import ssl
+    from ldap3 import Tls
+
+    if config.get("verify_cert", "1") == "0":
+        return Tls(validate=ssl.CERT_NONE)
+    ca = config.get("ca_file") or None
+    return Tls(validate=ssl.CERT_REQUIRED, ca_certs_file=ca if ca and os.path.exists(ca) else None)
+
+
 def _connect(config):
     from ldap3 import Server, Connection
 
-    server = Server(config.get("server_url", ""), connect_timeout=5)
+    server = Server(config.get("server_url", ""), connect_timeout=5, tls=_tls_ldap(config))
     return Connection(
         server, user=config.get("bind_dn", ""), password=config.get("bind_password", ""),
         auto_bind=True, receive_timeout=5,

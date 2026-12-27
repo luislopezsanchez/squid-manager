@@ -1888,5 +1888,10 @@
   "Un puerto o rango por línea, ej: 443 o 8000-8100": "Uma porta ou intervalo por linha, ex.: 443 ou 8000-8100",
   "Las líneas vacías o que empiezan con # se ignoran. Listas grandes se guardan en un archivo aparte que Squid lee directo, no como una única línea gigante en squid.conf.": "Linhas vazias ou que começam com # são ignoradas. Listas grandes são guardadas em um arquivo separado que o Squid lê diretamente, não como uma única linha gigante no squid.conf.",
   "entradas": "entradas",
-  "Leyendo y validando el archivo… con listas de millones de entradas puede tardar varios segundos.": "Lendo e validando o arquivo… listas com milhões de entradas podem levar vários segundos."
+  "Leyendo y validando el archivo… con listas de millones de entradas puede tardar varios segundos.": "Lendo e validando o arquivo… listas com milhões de entradas podem levar vários segundos.",
+  "Verificar el certificado del servidor (ldaps://)": "Verificar o certificado do servidor (ldaps://)",
+  "Sin verificar, alguien en la red puede hacerse pasar por el servidor y quedarse con la contraseña de enlace y las de los usuarios. Desactívalo solo en un laboratorio.": "Sem verificar, alguém na rede pode se passar pelo servidor e ficar com a senha de vínculo e as dos usuários. Desative apenas em laboratório.",
+  "Con ldap:// las contraseñas viajan sin cifrar. Usa ldaps:// (puerto 636).": "Com ldap:// as senhas trafegam sem criptografia. Use ldaps:// (porta 636).",
+  "CA del servidor (opcional, PEM)": "CA do servidor (opcional, PEM)",
+  "Si el certificado del controlador de dominio lo firma la CA interna de la empresa, pega aquí esa CA. Vacío: se usan las CA públicas del sistema.": "Se o certificado do controlador de domínio for assinado pela CA interna da empresa, cole essa CA aqui. Vazio: são usadas as CAs públicas do sistema."
 }

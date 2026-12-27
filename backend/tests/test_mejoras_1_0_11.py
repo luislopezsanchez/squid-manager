@@ -283,7 +283,7 @@ def _fake_ldap(monkeypatch, entradas):
 
 
 def _cfg():
-    return N(enabled=True, server_url="ldap://x", bind_dn="cn=a", bind_password="p", search_base="dc=e", user_filter="(uid=%s)", sync_filter=None)
+    return N(enabled=True, verify_cert=True, ca_cert=None, server_url="ldap://x", bind_dn="cn=a", bind_password="p", search_base="dc=e", user_filter="(uid=%s)", sync_filter=None)
 
 
 def _e(nombre): return {"type": "searchResEntry", "attributes": {"sAMAccountName": nombre, "cn": nombre}}

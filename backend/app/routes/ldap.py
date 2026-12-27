@@ -38,6 +38,25 @@ def _escapar_filtro_ldap(valor: str) -> str:
     )
 
 
+def _validar_ca(ca_cert: str | None) -> str | None:
+    ca = (ca_cert or "").strip()
+    if not ca:
+        return None
+    if len(ca) > 64 * 1024 or "-----BEGIN CERTIFICATE-----" not in ca:
+        raise HTTPException(400, detail="La CA del servidor LDAP tiene que ser un certificado en formato PEM.")
+    return ca + "\n"
+
+
+def _servidor(url: str, verify_cert: bool, ca_cert: str | None, timeout: int):
+    """Server de ldap3 que verifica el certificado en ldaps:// y StartTLS (revisión externa 2026-12-25). Sin `ca_cert`
+    se usan las CA del sistema; el nombre del servidor tiene que coincidir con el del certificado."""
+    import ssl
+    from ldap3 import Server, Tls
+
+    tls = Tls(validate=ssl.CERT_REQUIRED if verify_cert else ssl.CERT_NONE, ca_certs_data=ca_cert or None)
+    return Server(url, connect_timeout=timeout, tls=tls)
+
+
 class LdapConfigUpdate(BaseModel):
     server_url: str
     bind_dn: str
@@ -46,6 +65,8 @@ class LdapConfigUpdate(BaseModel):
     user_filter: str = "(uid=%s)"
     sync_filter: str = "(&(objectCategory=person)(objectClass=user))"
     enabled: bool = False
+    verify_cert: bool = True
+    ca_cert: str | None = None
 
 
 @router.get("/config")
@@ -64,6 +85,8 @@ def get_ldap_config(
             "user_filter": "(uid=%s)",
             "sync_filter": "(&(objectCategory=person)(objectClass=user))",
             "enabled": False,
+            "verify_cert": True,
+            "ca_cert": "",
         }
     return {
         "id": config.id,
@@ -74,6 +97,8 @@ def get_ldap_config(
         "user_filter": config.user_filter,
         "sync_filter": config.sync_filter or "(&(objectCategory=person)(objectClass=user))",
         "enabled": config.enabled,
+        "verify_cert": config.verify_cert,
+        "ca_cert": config.ca_cert or "",
     }
 
 
@@ -90,6 +115,7 @@ def update_ldap_config(
             raise HTTPException(400, detail=f"El campo «{campo}» no puede contener saltos de línea.")
     from app.utils import destinos
     destinos.comprobar(data.server_url or "", "servidor LDAP")
+    ca_cert = _validar_ca(data.ca_cert)
     # Mismo motivo que en squid_config.py al revés: Digest solo autentica
     # usuarios locales (el helper nunca ve la contraseña en claro, solo el
     # HA1 ya calculado, que no existe para nadie de LDAP). Habilitar LDAP con
@@ -110,8 +136,10 @@ def update_ldap_config(
 
     config = db.query(LdapConfig).first()
     bind_password_cambio = bool(data.bind_password and data.bind_password != "***")  # noqa: S105 - constante sin secreto
-    if config and falta_reescribir(bool(config.bind_password), bind_password_cambio, (config.server_url, config.bind_dn),
-                                   (data.server_url, data.bind_dn)):
+    # Dejar de verificar el certificado cuenta como otro destino: la contraseña guardada no viaja sin verificar.
+    debilita = bool(config and config.verify_cert and not data.verify_cert)
+    if config and falta_reescribir(bool(config.bind_password), bind_password_cambio, (config.server_url, config.bind_dn, False),
+                                   (data.server_url, data.bind_dn, debilita)):
         raise HTTPException(400, detail=MENSAJE.format(que="la contraseña de enlace"))
     if config:
         config.server_url = data.server_url
@@ -123,6 +151,8 @@ def update_ldap_config(
         config.user_filter = data.user_filter
         config.sync_filter = data.sync_filter
         config.enabled = data.enabled
+        config.verify_cert = data.verify_cert
+        config.ca_cert = ca_cert
     else:
         config = LdapConfig(
             id=1,
@@ -133,6 +163,8 @@ def update_ldap_config(
             user_filter=data.user_filter,
             sync_filter=data.sync_filter,
             enabled=data.enabled,
+            verify_cert=data.verify_cert,
+            ca_cert=ca_cert,
         )
         db.add(config)
     db.flush()
@@ -143,6 +175,7 @@ def update_ldap_config(
         action="update", entity="ldap_config", entity_id=config.id,
         new_value=(
             f"enabled={config.enabled} server_url={config.server_url} bind_dn={config.bind_dn} "
+            f"verify_cert={config.verify_cert} "
             f"bind_password={'(cambiada)' if bind_password_cambio else '(sin cambios)'}"
         ),
     ))
@@ -162,6 +195,8 @@ class LdapTestRequest(BaseModel):
     bind_password: str
     search_base: str
     user_filter: str = "(uid=%s)"
+    verify_cert: bool = True
+    ca_cert: str | None = None
     username: str
     password: str
 
@@ -179,7 +214,7 @@ def test_ldap_connection(
       2. Buscar el usuario con el filtro configurado (user_filter).
       3. Autenticar como el usuario encontrado (con su contraseña).
     """
-    from ldap3 import Server, Connection, SUBTREE
+    from ldap3 import Connection, SUBTREE
 
     results = []
 
@@ -189,16 +224,17 @@ def test_ldap_connection(
         saved = db.query(LdapConfig).first()
         # La contraseña guardada solo se reutiliza contra el MISMO servidor y cuenta: si no, quien pueda
         # probar la conexión la enviaría a un servidor propio y la recogería.
-        if saved and (data.server_url or "") == (saved.server_url or "") and (data.bind_dn or "") == (saved.bind_dn or ""):
+        if (saved and (data.server_url or "") == (saved.server_url or "") and (data.bind_dn or "") == (saved.bind_dn or "")
+                and (data.verify_cert or not saved.verify_cert)):
             bind_password = saved.bind_password
         else:
-            raise HTTPException(400, detail="Para probar otro servidor o cuenta escribe también su contraseña de enlace.")
+            raise HTTPException(400, detail="Para probar otro servidor o cuenta, o sin verificar el certificado, escribe también su contraseña de enlace.")
 
     # 1. Conectar al servidor
     try:
         from app.utils import destinos
         destinos.comprobar(data.server_url or "", "servidor LDAP")
-        server = Server(data.server_url, connect_timeout=10)
+        server = _servidor(data.server_url, data.verify_cert, _validar_ca(data.ca_cert), 10)
     except Exception as e:
         results.append({"step": "Conexión LDAP", "status": "error",
                         "detail": f"URL de servidor inválida: {e}"})
@@ -296,10 +332,10 @@ def list_ldap_groups(
     if not config or not config.enabled:
         raise HTTPException(400, detail="LDAP no está configurado o está deshabilitado")
 
-    from ldap3 import Server, Connection, SUBTREE
+    from ldap3 import Connection, SUBTREE
 
     try:
-        server = Server(config.server_url, connect_timeout=4)
+        server = _servidor(config.server_url, config.verify_cert, config.ca_cert, 4)
         conn = Connection(server, user=config.bind_dn, password=config.bind_password,
                           auto_bind=True, receive_timeout=8)
     except Exception as e:
@@ -406,10 +442,10 @@ def sync_ldap_users(
     if not config or not config.enabled:
         raise HTTPException(400, detail="LDAP no está configurado o está deshabilitado")
 
-    from ldap3 import Server, Connection, SUBTREE
+    from ldap3 import Connection, SUBTREE
 
     try:
-        server = Server(config.server_url, connect_timeout=10)
+        server = _servidor(config.server_url, config.verify_cert, config.ca_cert, 10)
         conn = Connection(server, user=config.bind_dn, password=config.bind_password,
                           auto_bind=True, receive_timeout=15)
     except Exception as e:
