@@ -130,6 +130,9 @@ jobs:
     # publica (auditoria 2026-12-24, SUP-4).
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # subir SHA256SUMS a la release
+      packages: write
     steps:
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
@@ -156,3 +159,17 @@ jobs:
             origen="${REGISTRO}/squid-manager-${s}:sha-${GITHUB_SHA}"
             docker buildx imagetools create -t "${REGISTRO}/squid-manager-${s}:${VERSION}" -t "${REGISTRO}/squid-manager-${s}:latest" "$origen"
           done
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Publicar SHA256SUMS en la release
+        # Quien instala con install-imagenes.sh verifica el script contra esta suma antes de ejecutarlo como root
+        # (revision externa 2026-12-25, hallazgo bajo 4). Se crea la release si la etiqueta aun no tiene una.
+        env:
+          VERSION: ${{ steps.version.outputs.v }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sha256sum install-imagenes.sh docker-compose.images.yml .env.example docker/socket-proxy.cfg.template > SHA256SUMS
+          cat SHA256SUMS
+          gh release view "v$VERSION" >/dev/null 2>&1 || gh release create "v$VERSION" --verify-tag --title "SquidManager $VERSION" --notes "Ver CHANGELOG.md."
+          gh release upload "v$VERSION" SHA256SUMS --clobber

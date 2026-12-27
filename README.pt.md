@@ -239,7 +239,7 @@ Os dois guias completos, passo a passo, estão em
 
 > **O jeito mais rápido de testar:** imagens já construídas, poucos minutos em vez de 15-30 —
 > [docs/docker-imagenes.md](docs/docker-imagenes.md) (espanhol):
-> `curl -fsSL https://raw.githubusercontent.com/luislopezsanchez/squid-manager/main/install-imagenes.sh -o install-imagenes.sh && sudo bash install-imagenes.sh`
+> baixe o `install-imagenes.sh` de uma tag de versão, confira com o `SHA256SUMS` da release e execute (os comandos exatos estão nessa página).
 
 Há dois caminhos. Fazem a mesma coisa; a diferença é quem preenche a
 configuração.

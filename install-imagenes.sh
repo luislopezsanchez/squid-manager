@@ -5,9 +5,11 @@
 # Alternativa rapida a install.sh: en vez de clonar el repositorio y compilar Squid y el panel en tu
 # servidor (15-30 minutos), descarga las imagenes publicadas en ghcr.io (unos minutos) y las arranca.
 #
-# Uso:
-#   curl -fsSL https://raw.githubusercontent.com/luislopezsanchez/squid-manager/main/install-imagenes.sh | sudo bash
-#   (o descargalo, revisalo con less y ejecutalo: sudo bash install-imagenes.sh)
+# Uso (nunca canalizando la descarga a bash: se descarga de una version fija, se verifica y se ejecuta; ver docs/docker-imagenes.md):
+#   V=X.Y.Z   # version publicada, sin la v
+#   curl -fsSLO https://raw.githubusercontent.com/luislopezsanchez/squid-manager/v$V/install-imagenes.sh
+#   curl -fsSLO https://github.com/luislopezsanchez/squid-manager/releases/download/v$V/SHA256SUMS
+#   sha256sum --ignore-missing -c SHA256SUMS && sudo SQUIDMANAGER_VERSION=$V bash install-imagenes.sh
 #
 # Variables opcionales:
 #   SQUIDMGR_DIR=/opt/squid-manager     donde se guardan docker-compose.yml y .env
@@ -31,7 +33,18 @@ fail() { echo -e "${RED}[ERROR]${NC} $1"; exit 1; }
 
 DIR="${SQUIDMGR_DIR:-/opt/squid-manager}"
 VERSION="${SQUIDMANAGER_VERSION:-latest}"
-BASE_RAW="https://raw.githubusercontent.com/luislopezsanchez/squid-manager/main"
+# Los ficheros (compose, reglas, .env.example) se bajan de la MISMA version que las imagenes: con una version fija,
+# de su etiqueta v<version>; con sha-<commit> (el CI), de ese commit; solo latest sigue a main.
+if [[ "$VERSION" == latest ]]; then
+    REF=main
+elif [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+    REF="v$VERSION"
+elif [[ "$VERSION" =~ ^sha-[0-9a-f]{40}$ ]]; then
+    REF="${VERSION#sha-}"
+else
+    echo "SQUIDMANAGER_VERSION no valida: $VERSION (latest, 1.2.3 o sha-<commit>)" >&2; exit 1
+fi
+BASE_RAW="https://raw.githubusercontent.com/luislopezsanchez/squid-manager/$REF"
 # Para pruebas: una ruta local en lugar de la URL (la usa el CI).
 FUENTE="${SQUIDMGR_FUENTE:-$BASE_RAW}"
 

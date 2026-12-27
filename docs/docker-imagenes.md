@@ -17,10 +17,18 @@ Etiquetas: `latest` (la última versión) y una por versión (`1.0.1`). Solo `li
 Necesitas Docker con el plugin Compose v2. Como root:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/luislopezsanchez/squid-manager/main/install-imagenes.sh -o install-imagenes.sh
-less install-imagenes.sh          # revisa qué hace
-sudo bash install-imagenes.sh
+V=X.Y.Z   # la versión a instalar, sin la v: https://github.com/luislopezsanchez/squid-manager/releases
+curl -fsSLO https://raw.githubusercontent.com/luislopezsanchez/squid-manager/v$V/install-imagenes.sh
+curl -fsSLO https://github.com/luislopezsanchez/squid-manager/releases/download/v$V/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS    # tiene que decir «install-imagenes.sh: OK»
+sudo SQUIDMANAGER_VERSION=$V bash install-imagenes.sh
 ```
+
+Así el script viene de una versión fija (no de `main`, que cambia), se comprueba contra la suma SHA-256 publicada
+en la release antes de ejecutarlo como root, y el `docker-compose.yml` y el resto de ficheros que descarga salen de
+esa misma versión. Las versiones publicadas hasta la 1.0.13 no tienen `SHA256SUMS`: para esas, o para seguir `latest`,
+descárgalo, revísalo con `less install-imagenes.sh` y ejecútalo con `sudo bash install-imagenes.sh`. Nunca con
+una descarga canalizada a `sudo bash`.
 
 El script crea `/opt/squid-manager` con un `docker-compose.yml` y un `.env` con claves aleatorias, descarga las
 imágenes, arranca todo y al final imprime la URL del panel y la contraseña inicial de `admin` (te pedirá cambiarla).
