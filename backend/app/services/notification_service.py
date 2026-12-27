@@ -228,15 +228,18 @@ def _enviar_smtp(config, destinatarios: list[str], subject: str, body: str, repl
         if html_body:  # el cliente de correo elige la última parte que sepa mostrar
             msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-        # Conexión según el método de cifrado
+        # Conexión según el método de cifrado. Con TLS se verifica el certificado y el nombre del servidor
+        # (revisión externa 2026-12-25: sin contexto, smtplib no verificaba nada).
+        import ssl
+        contexto = ssl.create_default_context()
         if encryption == "ssl":
             # SSL/TLS implícito (puerto 465)
-            server = smtplib.SMTP_SSL(config.smtp_host, config.smtp_port, timeout=15)
+            server = smtplib.SMTP_SSL(config.smtp_host, config.smtp_port, timeout=15, context=contexto)
         elif encryption == "starttls":
             # STARTTLS (puerto 587)
             server = smtplib.SMTP(config.smtp_host, config.smtp_port, timeout=15)
             server.ehlo()
-            server.starttls()
+            server.starttls(context=contexto)
             server.ehlo()
         else:
             # Sin cifrado

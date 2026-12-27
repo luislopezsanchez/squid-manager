@@ -43,6 +43,28 @@ def denegado(host: str) -> bool:
     return any(d in r for d in direcciones for r in redes if d.version == r.version)
 
 
+def resolver_publica(host: str, permitir_privadas: bool = False) -> str:
+    """Resuelve `host` una sola vez y devuelve la IP a la que conectar (revisión externa 2026-12-25, SSRF).
+
+    Rechaza el host si CUALQUIERA de sus direcciones está en SALIENTES_DENEGADAS o, salvo `permitir_privadas`, no es
+    pública (privada, loopback, reservada...). Conectar a la IP devuelta, y no volver a resolver el nombre, evita que
+    un DNS que cambia de respuesta entre la comprobación y la conexión (rebinding) lleve a una dirección interna."""
+    try:
+        direcciones = [ipaddress.ip_address(host)]
+    except ValueError:
+        try:
+            direcciones = [ipaddress.ip_address(i[4][0].split("%")[0]) for i in socket.getaddrinfo(host, 443)]
+        except (OSError, ValueError) as e:
+            raise ValueError(f"no se pudo resolver {host}") from e
+    if not direcciones:
+        raise ValueError(f"no se pudo resolver {host}")
+    redes = _redes()
+    for d in direcciones:
+        if any(d in r for r in redes if d.version == r.version) or not (permitir_privadas or d.is_global):
+            raise ValueError("la URL apunta a una red no permitida")
+    return str(direcciones[0])
+
+
 def comprobar(valor: str, campo: str = "destino") -> None:
     if denegado(host_de(valor)):
         raise HTTPException(400, detail=f"El {campo} apunta a una red no permitida (SALIENTES_DENEGADAS).")

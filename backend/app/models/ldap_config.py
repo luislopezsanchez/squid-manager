@@ -2,7 +2,7 @@
 
 from app.utils import utcnow
 from app.crypto_service import EncryptedString
-from sqlalchemy import Column, Integer, String, DateTime, Boolean
+from sqlalchemy import Column, Integer, String, DateTime, Boolean, Text, true
 from app.database import Base
 
 
@@ -24,5 +24,9 @@ class LdapConfig(Base):
     # otro directorio (OpenLDAP, FreeIPA...) no encontraba a nadie.
     sync_filter = Column(String(255), nullable=True, default="(&(objectCategory=person)(objectClass=user))")
     enabled = Column(Boolean, default=False, nullable=False)
+    # ldaps:// y StartTLS verifican el certificado del servidor; `ca_cert` (PEM) es la CA propia del dominio, si no
+    # la firma una CA pública (revisión externa 2026-12-25: antes no se verificaba nunca).
+    verify_cert = Column(Boolean, default=True, server_default=true(), nullable=False)
+    ca_cert = Column(Text, nullable=True)
     created_at = Column(DateTime, default=utcnow)
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)

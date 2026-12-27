@@ -23,6 +23,7 @@ Archivos de configuración (escritos por el backend en el volumen compartido):
   - /etc/squid/ldap_helper.conf   : config de conexión LDAP (key=value)
 """
 
+import os
 import sys
 import syslog
 from urllib.parse import unquote
@@ -198,6 +199,18 @@ def is_allowed(username):
         return False
 
 
+def _tls_ldap(config):
+    """Verificación del certificado en ldaps:// y StartTLS (revisión externa 2026-12-25). Misma lógica que
+    squid/ldap_group_helper.py; la comprueba tests/test_revision_externa_tls.py."""
+    import ssl
+    from ldap3 import Tls
+
+    if config.get("verify_cert", "1") == "0":
+        return Tls(validate=ssl.CERT_NONE)
+    ca = config.get("ca_file") or None
+    return Tls(validate=ssl.CERT_REQUIRED, ca_certs_file=ca if ca and os.path.exists(ca) else None)
+
+
 def check_ldap(username, password):
     """Autentica contra LDAP/AD usando la config del archivo."""
     if not is_allowed(username):
@@ -225,7 +238,7 @@ def check_ldap(username, password):
 
     conn = None
     try:
-        server = Server(server_url, connect_timeout=5)
+        server = Server(server_url, connect_timeout=5, tls=_tls_ldap(config))
         conn = Connection(server, user=bind_dn, password=bind_password,
                           auto_bind=True, receive_timeout=5)
     except Exception as e:

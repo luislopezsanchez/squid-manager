@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     # Por defecto, link-local: los metadatos de la nube (169.254.169.254). Se pueden añadir rangos separados por
     # comas (auditoría 2026-12-24, INJ-3). La LAN no va por defecto: LDAP, SMTP o syslog suelen vivir ahí.
     SALIENTES_DENEGADAS: str = "169.254.0.0/16,fe80::/10,0.0.0.0/8"
+    # Las listas de categorías se bajan de Internet: por defecto no se aceptan direcciones privadas, de loopback ni
+    # reservadas (revisión externa 2026-12-25, SSRF). true solo si la lista vive en un servidor de la LAN.
+    CATEGORIAS_PERMITIR_PRIVADAS: bool = False
     CONTACT_EMAIL: str = ""  # vacío = el formulario de Contacto solo se guarda aquí (auditoría 2026-12-24, PRI-1)
 
     # Coste de bcrypt para las contraseñas de los usuarios del proxy.

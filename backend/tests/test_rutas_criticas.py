@@ -41,7 +41,7 @@ class _DB:
 
 
 def _config(**kw):
-    base = dict(enabled=True, server_url="ldap://x", bind_dn="cn=a", bind_password="p", search_base="dc=e,dc=l",
+    base = dict(enabled=True, verify_cert=True, ca_cert=None, server_url="ldap://x", bind_dn="cn=a", bind_password="p", search_base="dc=e,dc=l",
                 user_filter="(uid=%s)", sync_filter=None)
     base.update(kw)
     return N(**base)

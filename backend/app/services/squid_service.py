@@ -28,6 +28,7 @@ PASSWD_PATH = Path("/etc/squid/squid_passwd")
 DIGEST_PATH = Path("/etc/squid/squid_digest")
 LDAP_CONF_PATH = Path("/etc/squid/ldap_helper.conf")
 LDAP_ALLOWLIST_PATH = Path("/etc/squid/ldap_allowlist")
+LDAP_CA_PATH = Path("/etc/squid/ldap_ca.pem")
 # ACLs de dominio respaldadas por archivo (Acl.source == 'file'): una por
 # cada una, nombrada por el nombre de la ACL -no hay nada secreto en una
 # lista de dominios, pero el archivo solo lo escribe este backend.
@@ -550,7 +551,12 @@ def write_ldap_aux_files(ldap_config, allowed_usernames: list[str]) -> bool:
                 f"bind_password={ldap_config.bind_password or ''}",
                 f"search_base={ldap_config.search_base or ''}",
                 f"user_filter={ldap_config.user_filter or '(sAMAccountName=%s)'}",
+                f"verify_cert={'1' if getattr(ldap_config, 'verify_cert', True) else '0'}",
             ]
+            ca = getattr(ldap_config, "ca_cert", None)
+            if ca:
+                _write_private(LDAP_CA_PATH, ca)
+                conf_lines.append(f"ca_file={LDAP_CA_PATH}")
             _write_private(LDAP_CONF_PATH, "\n".join(conf_lines) + "\n")
         else:
             # LDAP deshabilitado: vaciar config (solo queda auth local)
