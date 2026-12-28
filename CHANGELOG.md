@@ -5,6 +5,40 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/).
 
 ---
 
+## [1.0.15] - 2026-12-28
+
+Correcciones de la auditoría del 2026-12-24 y de la revisión externa del 2026-12-25. El detalle de cada hallazgo está en los
+PR #2, #3, #12, #13, #14 y #15.
+
+### Seguridad
+
+- **Hallazgos altos de la auditoría (PR #2):** inyección en la configuración generada de Squid y en la importación de copias
+  (INJ-1/2), dependencias fijadas con hashes (DEP-1/2), integridad de las copias de la base (DAT-1) y acciones de CI fijadas por
+  commit (SUP-1).
+- **Hallazgos medios y bajos de la auditoría (PR #3 y #12).**
+- **SSRF:** las descargas de listas y categorías resuelven el destino, rechazan direcciones internas y conectan a la IP ya
+  comprobada (PR #14).
+- **LDAPS y SMTP verifican el certificado** del servidor por defecto (con opción de CA propia para LDAP) y el correo no se degrada
+  a texto plano (PR #14).
+- **Subida de keytab de Kerberos** limitada en tamaño (413 si se pasa) (PR #15).
+- **Instalación por imágenes:** `install-imagenes.sh` descarga sus archivos de la versión pedida, no de `main`, y cada release
+  publica `SHA256SUMS` para comprobarlos antes de ejecutarlos (PR #15).
+
+### Corregido
+
+- **Instalación nativa con Python 3.14:** dependencias actualizadas (pydantic 2.14) y el helper de autenticación funciona sin el
+  módulo `crypt` (PR #15).
+- **`reset-admin-password.sh` en la instalación nativa** volvía a fallar por no leer `DATABASE_URL` del `.env` (PR #15).
+- **Certificado autofirmado de la instalación nativa:** ya no falla con nombres de equipo de más de 64 caracteres (PR #15).
+- **Actualizaciones:** el aviso de nueva versión compara contra el repositorio de origen y nunca ofrece volver a una versión
+  anterior a la instalada (PR #15).
+
+### Calidad
+
+- Archivos grandes divididos, ESLint en el frontend y dobles de prueba ordenados (PR #13).
+
+---
+
 ## [1.0.14] - 2026-10-08
 
 ### Pruebas
