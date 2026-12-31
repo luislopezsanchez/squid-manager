@@ -1,7 +1,7 @@
 # Auditoria 2026-12-24, DEP-8: dos etapas. Los compiladores solo existen en la de construccion; la imagen final no
 # lleva gcc, cabeceras, gnupg ni el CLI de Docker (el backend ya no lanza `docker compose`: desde DEP-3 habla con el
 # socket-proxy por la API y el puerto lo cambia el servicio de actualizacion).
-FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS deps
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS deps
 
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libpq-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -11,7 +11,7 @@ COPY requirements.lock /tmp/requirements.lock
 RUN pip install --no-cache-dir --require-hashes --prefix=/install -r /tmp/requirements.lock
 
 
-FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 
 WORKDIR /app
 
